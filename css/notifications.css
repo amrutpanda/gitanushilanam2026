@@ -1,0 +1,18 @@
+.notifications { position: relative; margin-top: 24px; margin-bottom: 36px; padding: 28px 32px; border: 1px solid rgba(215,152,49,.35); border-radius: 24px; background: linear-gradient(135deg,#fffdf8,#fff7e6); box-shadow: 0 12px 36px #d798311f; color: #17213d; }
+.notifications-heading { display: flex; justify-content: space-between; align-items: center; gap: 24px; margin-bottom: 18px; }
+.notifications-heading .section-label { margin: 0 0 7px; color: #765019; }
+.notifications-heading h2 { font: 500 clamp(30px,4vw,42px)/1.1 "Libre Caslon Display",Georgia,serif; margin: 0; }
+#notifications-scroll-hint { font-size: 13px; color: #59627b; line-height: 1.5; }
+.notifications-list { max-height: 360px; overflow-y: auto; padding: 2px 12px 2px 2px; scrollbar-width: thin; scrollbar-color: #b18743 #f4eddf; scroll-margin-top: 120px; }
+.notifications-list:focus-visible { outline: 3px solid #6957aa; outline-offset: 4px; border-radius: 8px; }
+.notification-item { padding: 16px 18px; margin-bottom: 12px; border: 1px solid #e8dfcf; border-left: 3px solid #d79831; border-radius: 12px; background: #fffdf9; overflow-wrap: anywhere; }
+.notification-item:last-child { margin-bottom: 0; }
+.notification-item[hidden], .notifications-empty[hidden] { display: none; }
+.notification-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font: 600 12px/1.4 Manrope,sans-serif; color: #626b7e; }
+.notification-latest { background: #ffdf99; color: #49350e; border-radius: 20px; padding: 3px 9px; }
+.notification-item h3 { margin: 9px 0 6px; font: 800 16px/1.4 Manrope,sans-serif; }
+.notification-item p, .notifications-empty { font: 400 15px/1.6 "DM Sans",sans-serif; margin: 7px 0; }
+.notification-item a { display: inline-block; margin-top: 7px; color: #4c3c86; font: 800 14px/1.5 Manrope,sans-serif; text-decoration: underline; text-underline-offset: 3px; }
+.notification-item a:hover { color: #17213d; }
+.notifications-list:has(.notification-item:not([hidden])) .notifications-empty { display: none; }
+@media(max-width:600px) { .notifications { padding: 22px 18px; margin-top: 10px; border-radius: 18px; } .notifications-heading { display: block; } #notifications-scroll-hint { margin-bottom: 0; } .notifications-list { max-height: 340px; padding-right: 6px; } .notification-item { padding: 14px; } }

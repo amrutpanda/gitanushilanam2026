@@ -12,6 +12,7 @@
         <link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
         <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Libre+Caslon+Display&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
         <link href="./css/styles.css?v=20261015-2" rel="stylesheet">
+        <link href="./css/notifications.css?v=20261129-1" rel="stylesheet">
         <!-- Meta Pixel: page views only; no participant fields or advanced matching data. -->
         <script>
             !function(f,b,e,v,n,t,s)
@@ -311,6 +312,49 @@
                             </div>
                         </div>
                     </div>
+                </div>
+            </section>
+            <section class="notifications shell" aria-labelledby="notifications-title">
+                <div class="notifications-heading"><div><p class="section-label">Stay informed</p>
+                    <h2 id="notifications-title">Latest Updates</h2></div>
+                    <p id="notifications-scroll-hint">Newest first · Scroll for earlier updates</p>
+                </div>
+                <div class="notifications-list" id="notifications-list" tabindex="0" role="region" aria-label="Competition notifications" aria-describedby="notifications-scroll-hint">
+                    <p class="notifications-empty" id="notifications-empty">Competition announcements will appear here. Please check back for updates.</p>
+                    <!-- EDIT NOTIFICATIONS HERE. Remove hidden to publish a slot. Replace its date,
+                         title and message. Dates use YYYY-MM-DDTHH:MM:SS+05:30 (India time).
+                         The newest posting date sorts first. Update both datetime and visible date.
+                         Remove the link when unneeded; otherwise edit href and link text.
+                         Duplicate an article for more slots. Do not change data-notification.
+                         Unused slots stay hidden, including when JavaScript is unavailable. -->
+                    <!-- Slot 1 -->
+                    <article class="notification-item" data-notification hidden>
+                        <div class="notification-meta"><time datetime="2026-11-29T09:00:00+05:30">29 November 2026</time></div>
+                        <h3>Your announcement title</h3><p>Your announcement message goes here.</p>
+                        <a href="index.html#competitions">View details <span aria-hidden="true">↗</span></a>
+                    </article>
+                    <!-- Slot 2 -->
+                    <article class="notification-item" data-notification hidden>
+                        <div class="notification-meta"><time datetime="2026-11-28T09:00:00+05:30">28 November 2026</time></div>
+                        <h3>Your announcement title</h3><p>Your announcement message goes here.</p>
+                        <a href="shloka-submission.html">View details <span aria-hidden="true">↗</span></a>
+                    </article>
+                    <!-- Slot 3 -->
+                    <article class="notification-item" data-notification hidden>
+                        <div class="notification-meta"><time datetime="2026-11-27T09:00:00+05:30">27 November 2026</time></div>
+                        <h3>Your announcement title</h3><p>Your announcement message goes here.</p>
+                        <a href="reel-submission.html">View details <span aria-hidden="true">↗</span></a>
+                    </article>
+                    <!-- Slot 4 -->
+                    <article class="notification-item" data-notification hidden>
+                        <div class="notification-meta"><time datetime="2026-11-26T09:00:00+05:30">26 November 2026</time></div>
+                        <h3>Your announcement title</h3><p>Your announcement message goes here.</p>
+                    </article>
+                    <!-- Slot 5 -->
+                    <article class="notification-item" data-notification hidden>
+                        <div class="notification-meta"><time datetime="2026-11-25T09:00:00+05:30">25 November 2026</time></div>
+                        <h3>Your announcement title</h3><p>Your announcement message goes here.</p>
+                    </article>
                 </div>
             </section>
             <section aria-labelledby="intro-title" class="intro section shell reveal">
@@ -1501,5 +1545,6 @@
         </footer>
         <script src="./js/script.js?v=20261015-1">
         </script>
+        <script src="./js/notifications.js?v=20261129-1"></script>
     </body>
 </html>

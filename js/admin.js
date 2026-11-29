@@ -248,6 +248,8 @@ async function loadSession() {
         ? "View all registrations and correct participant data with a full audit trail."
         : "Read-only registration records and filtering.";
 
+    document.dispatchEvent(new Event('admin-session-ready'));
+
     return true;
 }
 
@@ -672,6 +674,7 @@ function updateEmailSelectionUi() {
         checkbox.checked = selectedRegistrationIds.has(registrationId);
         checkbox.disabled = emailSendInProgress;
     });
+    document.dispatchEvent(new Event('email-selection-changed'));
 }
 
 function setParticipantSelected(registrationId, selected) {
@@ -990,6 +993,7 @@ document.querySelectorAll("[data-email-placeholder]").forEach(button => {
         const end = emailMessage.selectionEnd ?? start;
 
         emailMessage.setRangeText(placeholder, start, end, "end");
+        emailMessage.dispatchEvent(new Event('input', { bubbles: true }));
         emailMessage.focus();
         pendingEmailRequestId = null;
     });
@@ -1004,80 +1008,8 @@ document.querySelectorAll("[data-email-placeholder]").forEach(button => {
 
 emailForm.addEventListener("submit", async function (event) {
     event.preventDefault();
-
-    if (!isSuperAdmin) {
-        showEmailStatus("Only a Super Admin can send participant emails.", "error");
-        return;
-    }
-
-    const registrationIds = [...selectedRegistrationIds];
-    const subject = emailSubject.value.trim();
-    const message = emailMessage.value.trim();
-
-    if (registrationIds.length === 0) {
-        showEmailStatus("Select at least one participant from the table.", "error");
-        return;
-    }
-
-    if (!subject || !message) {
-        showEmailStatus("Enter both an email subject and message.", "error");
-        return;
-    }
-
-    const confirmed = window.confirm(
-        `Send this personalized email to ${registrationIds.length} participant${registrationIds.length === 1 ? "" : "s"}?`
-    );
-
-    if (!confirmed) {
-        return;
-    }
-
-    pendingEmailRequestId = pendingEmailRequestId || crypto.randomUUID();
-    emailSendInProgress = true;
-    showEmailStatus("Sending personalized emails...");
-    updateEmailSelectionUi();
-
-    try {
-        const response = await adminFetch("/admin/api/emails/send", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                registration_ids: registrationIds,
-                subject,
-                message,
-                request_id: pendingEmailRequestId
-            })
-        });
-        const result = await response.json();
-
-        if (!response.ok || !result.success) {
-            throw new Error(result.message || "Unable to send participant emails.");
-        }
-
-        selectedRegistrationIds.clear();
-        pendingEmailRequestId = null;
-        showEmailStatus(
-            result.already_sent
-                ? `This request was already completed for ${result.sent_count} participants.`
-                : `Email accepted for delivery to ${result.sent_count} participants.`,
-            "success"
-        );
-
-        loadAuditLog().catch(error => {
-            console.warn("Email sent, but audit refresh failed:", error);
-        });
-    } catch (error) {
-        console.error("Participant email error:", error);
-        showEmailStatus(
-            error instanceof Error ? error.message : "Unable to send participant emails.",
-            "error"
-        );
-    } finally {
-        emailSendInProgress = false;
-        updateEmailSelectionUi();
-    }
+    if (window.emailCampaigns) await window.emailCampaigns.preview();
+    else showEmailStatus('Email controls did not load. Refresh the page.', 'error');
 });
 
 /* =========================================================

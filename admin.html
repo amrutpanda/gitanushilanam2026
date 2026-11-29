@@ -7,6 +7,7 @@
     <title>Admin Dashboard | Gitanushilanam 2026</title>
     <link rel="stylesheet" href="css/admin.css?v=20261103-trend">
     <link rel="stylesheet" href="css/admin-submissions.css?v=20261127sub1">
+    <link rel="stylesheet" href="css/admin-email-campaigns.css?v=20261129-1">
 </head>
 <body class="admin-dashboard-page">
 
@@ -377,9 +378,9 @@
             <div class="section-heading-row">
                 <div>
                     <p class="eyebrow">Participant communication</p>
-                    <h2>Email selected participants</h2>
+                    <h2>Email participants</h2>
                     <p>
-                        Compose one message and personalize it for each selected participant.
+                        Send a personalized announcement to selected participants, everyone, or a competition.
                     </p>
                 </div>
 
@@ -389,6 +390,14 @@
             </div>
 
             <div class="data-panel email-composer-panel">
+                <details class="campaign-allowance"><summary>Set remaining Resend allowance</summary>
+                    <p>Check your remaining monthly quota in Resend, then enter that number here. This is a manual campaign budget, not a live Resend usage reading. Subtract emails sent elsewhere before updating it. Pause any running campaign first.</p>
+                    <form id="campaignAllowanceForm" class="campaign-fields">
+                        <div class="field"><label for="campaignAllowanceRemaining">Emails remaining</label><input id="campaignAllowanceRemaining" type="number" min="0" max="50000" step="1" required></div>
+                        <div class="field"><label for="campaignAllowanceReset">Next Resend reset date (UTC)</label><input id="campaignAllowanceReset" type="date" required></div>
+                        <button type="submit" class="secondary-button">Save allowance</button>
+                    </form>
+                </details>
                 <div class="email-selection-bar">
                     <p>
                         Select participants using the checkboxes in the registration table.
@@ -405,6 +414,21 @@
                 </div>
 
                 <form id="emailForm" class="email-form">
+                    <div class="campaign-fields">
+                        <div class="field"><label for="emailAudience">Send to</label><select id="emailAudience">
+                            <option value="selected">Selected participants</option><option value="all">All registered participants</option>
+                            <option value="bhagavad_gita_quiz">Bhagavad Gita Quiz participants</option>
+                            <option value="shloka_recitation">Shloka Recitation participants</option>
+                            <option value="animated_bg_video">Gita Reel Making participants</option>
+                            <option value="treasure_hunt">Treasure Hunt participants</option>
+                        </select></div>
+                        <div class="field"><label for="emailTemplate">Message template</label><select id="emailTemplate">
+                            <option value="general">General announcement</option><option value="quiz">Quiz update</option>
+                            <option value="shloka">Shloka submission reminder</option><option value="reel">Gita Reel submission reminder</option>
+                            <option value="treasure">Treasure Hunt update</option>
+                        </select><small>Templates are editable. Audience selection is separate.</small></div>
+                    </div>
+                    <p id="campaignUsage" class="campaign-note" role="status">Your campaign allowance will appear here.</p>
                     <div class="field">
                         <label for="emailSubject">Subject</label>
                         <input
@@ -454,10 +478,30 @@ Gitanushilanam Team</textarea>
                     <div class="email-form-actions">
                         <span>Sender: Gitanushilanam &lt;support@gitanushilanam.net&gt;</span>
                         <button id="sendEmailButton" class="primary-button" type="submit" disabled>
-                            Send to 0 participants
+                            Preview email and recipients
                         </button>
                     </div>
                 </form>
+                <section id="campaignPreview" class="campaign-preview" hidden aria-label="Confirm email campaign">
+                    <h3>Review before sending</h3><p id="campaignPreviewCount"></p>
+                    <p>One private email is sent per participant. A shared school address can receive multiple personalized emails.</p>
+                    <p id="campaignPreviewSubject"></p>
+                    <iframe id="campaignPreviewFrame" title="Sample personalized email" sandbox=""></iframe>
+                    <div class="campaign-actions"><button id="startCampaign" class="primary-button" type="button">Start campaign</button>
+                    <button id="discardCampaignPreview" class="secondary-button" type="button">Back to editing</button></div>
+                </section>
+            </div>
+            <div class="data-panel campaign-history">
+                <div class="section-heading-row"><div><h3>Recent email campaigns</h3>
+                    <p>Sending continues after you close this page, up to 5,000 participant emails per UTC day. Remaining emails continue the next day. “Accepted” means handed to Resend; it does not confirm inbox delivery.</p></div>
+                    <button id="refreshCampaigns" type="button" class="secondary-button">Refresh campaigns</button></div>
+                <p id="campaignHistoryStatus" role="status"></p><div id="campaignList"></div>
+                <section id="campaignDetails" hidden aria-label="Campaign recipient results"><h4 id="campaignDetailsTitle"></h4>
+                    <p id="campaignDetailsNote"></p><div class="table-wrap"><table><thead><tr><th>Participant</th><th>Email</th><th>Status</th><th>Details</th></tr></thead>
+                    <tbody id="campaignRecipientRows"></tbody></table></div>
+                    <div class="campaign-actions"><button id="campaignPrevious" class="secondary-button" type="button">Previous</button>
+                    <span id="campaignPage"></span><button id="campaignNext" class="secondary-button" type="button">Next</button></div>
+                </section>
             </div>
         </section>
 
@@ -774,7 +818,8 @@ Gitanushilanam Team</textarea>
         </section>
     </div>
 
-    <script src="js/admin.js?v=20261122-institute"></script>
+    <script src="js/admin.js?v=20261129-campaigns1"></script>
+    <script src="js/admin-email-campaigns.js?v=20261129-1"></script>
     <script src="js/admin-submissions.js?v=20261127sub1"></script>
 </body>
 </html>
