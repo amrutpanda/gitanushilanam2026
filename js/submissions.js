@@ -77,12 +77,16 @@
     function status(id, text, error = false) { $(id).textContent = text; $(id).classList.toggle('is-error', error); }
     function formatTime(value) { return value ? new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }).format(new Date(value)) + ' IST' : ''; }
     function draftKey() { return `gitanushilanam-submission-draft:${state.participant.id}:${active}`; }
-    function closed() { return selected && (selected.closed || Date.now() + clockOffset >= Date.parse(selected.deadline) + 1000); }
+    function closed() { return Boolean(selected && (selected.closed || (selected.deadline && Date.now() + clockOffset >= Date.parse(selected.deadline) + 1000))); }
     function controls() {
         $('videoLink').disabled = busy || closed(); $('saveSubmission').disabled = busy || closed();
         $('removeSubmission').disabled = busy || closed(); $('reloadSubmission').disabled = busy || loading;
         $('submissionLogout').disabled = busy;
-        if (selected) $('submissionDeadline').textContent = `${closed() ? 'Submissions closed' : 'Closes'}: ${formatTime(selected.deadline)}. ${closed() ? 'Your saved entry remains available to view.' : 'You can save, replace or remove your link until then.'}`;
+        if (selected) $('submissionDeadline').textContent = closed()
+            ? `Submissions closed${selected.deadline ? ': ' + formatTime(selected.deadline) : ''}. Your saved entry remains available to view.`
+            : selected.deadline
+                ? `Closes: ${formatTime(selected.deadline)}. You can save, replace or remove your link until then.`
+                : 'Submission deadline: to be announced. Submissions are open; you can save, replace or remove your link.';
     }
     function signOut(message = '') {
         token = ''; storage.remove(sessionKey); state = selected = draft = null;

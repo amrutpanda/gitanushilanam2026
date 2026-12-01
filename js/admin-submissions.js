@@ -7,10 +7,29 @@
     const time = value => value ? new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }).format(new Date(value)) + ' IST' : '—';
     function status(message, error = false) { $('submissionReviewStatus').textContent = message; $('submissionReviewStatus').classList.toggle('is-error', error); }
     function privateCleanup() { sequence++; $('submissionReviewBody').replaceChildren(); for (const id of ['submissionEligibleCount', 'submissionReceivedCount', 'submissionMissingCount']) $(id).textContent = '—'; }
-    function link(url, label) {
+    function link(value, label, competition) {
+        const invalid = () => text('span', 'Invalid stored link');
+        if (typeof value !== 'string' || !/^https?:\/\//iu.test(value) || /[\u0000-\u0020\u007f\\]/u.test(value)) return invalid();
+        let url;
+        try { url = new URL(value); } catch { return invalid(); }
+        if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.port) return invalid();
+        const host = url.hostname;
+        if (competition === 'shloka_recitation') {
+            if (url.protocol !== 'https:' || host !== 'drive.google.com' || !/^\/file\/d\/[A-Za-z0-9_-]{10,200}\/view$/u.test(url.pathname)) return invalid();
+        } else if (competition === 'animated_bg_video') {
+            if (host === 'drive.google.com' || host === 'www.drive.google.com') {
+                const file = url.pathname.match(/^\/file\/(?:u\/\d+\/)?d\/([A-Za-z0-9_-]{1,200})(?:\/(?:view|preview|edit))?\/?$/u);
+                const id = file?.[1] || (/^\/(?:u\/\d+\/)?(?:open|uc)\/?$/u.test(url.pathname) ? url.searchParams.get('id') : null);
+                if (!id || !/^[A-Za-z0-9_-]{1,200}$/u.test(id)) return invalid();
+            } else {
+                const domains = ['youtube.com', 'youtu.be', 'instagram.com', 'facebook.com', 'fb.watch', 'dropbox.com', 'dropboxusercontent.com', 'db.tt', 'onedrive.live.com', 'onedrive.com', '1drv.ms', 'sharepoint.com'];
+                if (!domains.some(domain => host === domain || host.endsWith('.' + domain))) return invalid();
+            }
+            if (['l.facebook.com', 'lm.facebook.com', 'l.instagram.com'].includes(host) || /^\/(?:redirect|l\.php)(?:\/|$)/iu.test(url.pathname)) return invalid();
+            if (url.pathname === '/' && !url.search) return invalid();
+        } else return invalid();
         const a = document.createElement('a');
-        if (!/^https:\/\/drive\.google\.com\/file\/d\//.test(url || '')) return text('span', 'Invalid stored link');
-        a.href = url; a.textContent = label; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a;
+        a.href = value; a.textContent = label; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a;
     }
     async function read(path) {
         const response = await adminFetch(path), result = await response.json();
@@ -21,7 +40,7 @@
         const cell = row.insertCell(), eligible = participant.registration_type === 'individual' && participant[competition] === 1;
         const url = participant[prefix + '_link'], revision = participant[prefix + '_revision'];
         cell.append(text('p', eligible ? url ? 'Submitted' : revision ? 'Removed · no active link' : 'Not submitted' : 'Not registered for this submission'));
-        if (eligible && url) cell.append(link(url, 'Open current video ↗'));
+        if (eligible && url) cell.append(link(url, 'Open current video ↗', competition));
         if (revision) {
             cell.append(text('small', 'First: ' + time(participant[prefix + '_first_submitted_at'])));
             cell.append(text('p', 'Updated: ' + time(participant[prefix + '_updated_at'])));
@@ -36,8 +55,8 @@
                     for (const entry of result.history) {
                         const article = document.createElement('article');
                         article.append(text('strong', `Revision ${entry.revision} · ${entry.action === 'remove' ? 'Removed' : entry.previous_link ? 'Replaced' : 'Saved'}`), text('small', time(entry.changed_at)));
-                        if (entry.link) article.append(link(entry.link, 'Link saved in this revision ↗'));
-                        if (entry.previous_link) article.append(link(entry.previous_link, 'Previous link (historical) ↗'));
+                        if (entry.link) article.append(link(entry.link, 'Link saved in this revision ↗', competition));
+                        if (entry.previous_link) article.append(link(entry.previous_link, 'Previous link (historical) ↗', competition));
                         history.append(article);
                     }
                     const nav = document.createElement('div'); nav.className = 'submission-pagination';
