@@ -16,8 +16,8 @@ const participantGroupAgeInfo = document.getElementById("participantGroupAgeInfo
 const countrySelect = document.getElementById("country");
 const stateSelect = document.getElementById("state");
 const citySelect = document.getElementById("city");
-const countryManual = document.getElementById("countryManual");
-const stateManual = document.getElementById("stateManual");
+const countryHelp = document.getElementById("countryHelp");
+const stateHelp = document.getElementById("stateHelp");
 const cityManual = document.getElementById("cityManual");
 const competitionGrid = document.getElementById("competitionGrid");
 const competitionCards = document.querySelectorAll("[data-competition-card]");
@@ -537,8 +537,8 @@ phone.addEventListener("input", function () {
    COUNTRY / STATE / CITY DROPDOWNS
 
    The browser package lazy-loads geographic data from jsDelivr.
-   If it cannot load, the form automatically falls back to
-   manual Country / State / City entry so registration still works.
+   Country and state must be selected from the provided lists.
+   City entry can still be supplied manually when it is not listed.
 ========================================================= */
 
 function getLocationDataModule() {
@@ -592,209 +592,132 @@ function setManualLocationField(select, input, manualMode) {
     }
 }
 
-function enableFullManualLocationFallback() {
-    [countrySelect, stateSelect, citySelect].forEach(select => {
-        select.hidden = true;
-        select.disabled = true;
-        select.required = false;
-    });
+let stateLoadVersion = 0;
+let cityLoadVersion = 0;
 
-    [countryManual, stateManual, cityManual].forEach(input => {
-        input.hidden = false;
-        input.required = true;
-    });
-
-    countryManual.placeholder = "Enter your country";
-    stateManual.placeholder = "Enter your state / province";
-    cityManual.placeholder = "Enter your city";
+function getLocationValue(select, manualInput = null) {
+    if (manualInput && !manualInput.hidden) return manualInput.value.trim();
+    const option = select.options[select.selectedIndex];
+    if (select.disabled || !option || !option.value || option.value === "__other__") return "";
+    return option.value.trim();
 }
 
-function getLocationValue(select, manualInput) {
-    if (!manualInput.hidden) {
-        return manualInput.value.trim();
+function getRequiredListedLocation() {
+    const country = getLocationValue(countrySelect);
+    const state = getLocationValue(stateSelect);
+    if (!country || !state || !selectedCountryCode || !selectedStateCode) {
+        showFailureModal("Please select your country and state / province from the lists. If the lists have not loaded, refresh the page and try again.");
+        return null;
     }
+    return { country, state };
+}
 
-    if (select.value === "__other__") {
-        return manualInput.value.trim();
-    }
-
-    return select.value.trim();
+function resetLocationFields() {
+    stateLoadVersion++;
+    cityLoadVersion++;
+    selectedCountryCode = "";
+    selectedStateCode = "";
+    countrySelect.value = "";
+    countryHelp.textContent = "Select your country from the list.";
+    stateHelp.textContent = "Select your state / province from the list after choosing a country.";
+    resetLocationSelect(stateSelect, "Select country first", true);
+    resetLocationSelect(citySelect, "Select state first", true);
+    stateSelect.classList.remove("location-select-loading");
+    citySelect.classList.remove("location-select-loading");
+    cityManual.value = "";
+    setManualLocationField(citySelect, cityManual, false);
 }
 
 async function loadCountries() {
+    resetLocationFields();
     countrySelect.classList.add("location-select-loading");
     resetLocationSelect(countrySelect, "Loading countries...", true);
-    resetLocationSelect(stateSelect, "Select country first", true);
-    resetLocationSelect(citySelect, "Select state first", true);
 
     try {
         const { getCountries } = await getLocationDataModule();
         const countries = sortByName(await getCountries());
-
+        if (!countries.length) throw new Error("Country list is empty.");
         setPhoneCountryCodeOptions(countries);
         resetLocationSelect(countrySelect, "Select country", false);
-
-        countries.forEach(country => {
-            appendLocationOption(
-                countrySelect,
-                country.name,
-                country.name,
-                country.iso2
-            );
-        });
-
-        appendOtherLocationOption(countrySelect);
+        countries.forEach(country => appendLocationOption(countrySelect, country.name, country.name, country.iso2));
     } catch (error) {
         console.error("Unable to load country data:", error);
-        enableFullManualLocationFallback();
+        resetLocationSelect(countrySelect, "Countries unavailable — refresh to retry", false);
+        countryHelp.textContent = "The country list could not load. Refresh the page and try again.";
     } finally {
         countrySelect.classList.remove("location-select-loading");
     }
 }
 
 countrySelect.addEventListener("change", async function () {
-    setManualLocationField(countrySelect, countryManual, false);
-    setManualLocationField(stateSelect, stateManual, false);
-    setManualLocationField(citySelect, cityManual, false);
-
+    const version = ++stateLoadVersion;
+    cityLoadVersion++;
     selectedCountryCode = "";
     selectedStateCode = "";
-
-    if (!countrySelect.hidden) {
-        stateSelect.hidden = false;
-        citySelect.hidden = false;
-    }
-
+    setManualLocationField(citySelect, cityManual, false);
+    cityManual.value = "";
+    stateSelect.classList.remove("location-select-loading");
+    citySelect.classList.remove("location-select-loading");
+    stateHelp.textContent = "Select your state / province from the list after choosing a country.";
     resetLocationSelect(stateSelect, "Select country first", true);
     resetLocationSelect(citySelect, "Select state first", true);
+    if (!getLocationValue(countrySelect)) return;
 
-    if (!countrySelect.value) {
-        return;
-    }
-
-    if (countrySelect.value === "__other__") {
-        setManualLocationField(countrySelect, countryManual, true);
-
-        stateSelect.hidden = true;
-        stateSelect.disabled = true;
-        stateSelect.required = false;
-        citySelect.hidden = true;
-        citySelect.disabled = true;
-        citySelect.required = false;
-
-        stateManual.hidden = false;
-        stateManual.required = true;
-        cityManual.hidden = false;
-        cityManual.required = true;
-        return;
-    }
-
-    const selectedOption = countrySelect.options[countrySelect.selectedIndex];
-    selectedCountryCode = selectedOption.dataset.code || "";
-
-    if (!selectedCountryCode) {
-        enableFullManualLocationFallback();
-        return;
-    }
-
+    const countryCode = countrySelect.options[countrySelect.selectedIndex].dataset.code || "";
+    if (!countryCode) return;
+    selectedCountryCode = countryCode;
     stateSelect.classList.add("location-select-loading");
     resetLocationSelect(stateSelect, "Loading states...", true);
-
     try {
         const { getStatesOfCountry } = await getLocationDataModule();
-        const states = sortByName(await getStatesOfCountry(selectedCountryCode));
-
-        if (states.length === 0) {
+        const states = sortByName(await getStatesOfCountry(countryCode));
+        if (version !== stateLoadVersion) return;
+        if (!states.length) {
             resetLocationSelect(stateSelect, "No states listed", false);
-            appendOtherLocationOption(stateSelect);
+            stateHelp.textContent = "No state / province options are available for this country. Please contact support@gitanushilanam.net.";
             return;
         }
-
         resetLocationSelect(stateSelect, "Select state / province", false);
-
-        states.forEach(state => {
-            appendLocationOption(
-                stateSelect,
-                state.name,
-                state.name,
-                state.iso2
-            );
-        });
-
-        appendOtherLocationOption(stateSelect);
+        states.forEach(state => appendLocationOption(stateSelect, state.name, state.name, state.iso2));
     } catch (error) {
+        if (version !== stateLoadVersion) return;
         console.error("Unable to load state data:", error);
-        resetLocationSelect(stateSelect, "State data unavailable", true);
-        stateManual.hidden = false;
-        stateManual.required = true;
-        cityManual.hidden = false;
-        cityManual.required = true;
+        resetLocationSelect(stateSelect, "States unavailable — select country again", false);
+        stateHelp.textContent = "The state / province list could not load. Select your country again or refresh the page to retry.";
     } finally {
-        stateSelect.classList.remove("location-select-loading");
+        if (version === stateLoadVersion) stateSelect.classList.remove("location-select-loading");
     }
 });
 
 stateSelect.addEventListener("change", async function () {
-    setManualLocationField(stateSelect, stateManual, false);
-    setManualLocationField(citySelect, cityManual, false);
-
+    const version = ++cityLoadVersion;
     selectedStateCode = "";
-    citySelect.hidden = false;
+    setManualLocationField(citySelect, cityManual, false);
+    cityManual.value = "";
+    citySelect.classList.remove("location-select-loading");
     resetLocationSelect(citySelect, "Select state first", true);
+    if (!getLocationValue(stateSelect)) return;
 
-    if (!stateSelect.value) {
-        return;
-    }
-
-    if (stateSelect.value === "__other__") {
-        setManualLocationField(stateSelect, stateManual, true);
-
-        citySelect.hidden = true;
-        citySelect.disabled = true;
-        citySelect.required = false;
-        cityManual.hidden = false;
-        cityManual.required = true;
-        return;
-    }
-
-    const selectedOption = stateSelect.options[stateSelect.selectedIndex];
-    selectedStateCode = selectedOption.dataset.code || "";
-
-    if (!selectedCountryCode || !selectedStateCode) {
-        cityManual.hidden = false;
-        cityManual.required = true;
-        return;
-    }
-
+    const countryCode = selectedCountryCode;
+    const stateCode = stateSelect.options[stateSelect.selectedIndex].dataset.code || "";
+    if (!countryCode || !stateCode) return;
+    selectedStateCode = stateCode;
     citySelect.classList.add("location-select-loading");
     resetLocationSelect(citySelect, "Loading cities...", true);
-
     try {
         const { getCitiesOfState } = await getLocationDataModule();
-        const cities = sortByName(
-            await getCitiesOfState(selectedCountryCode, selectedStateCode)
-        );
-
-        if (cities.length === 0) {
-            resetLocationSelect(citySelect, "No cities listed", false);
-            appendOtherLocationOption(citySelect);
-            return;
-        }
-
-        resetLocationSelect(citySelect, "Select city", false);
-
-        cities.forEach(city => {
-            appendLocationOption(citySelect, city.name, city.name);
-        });
-
+        const cities = sortByName(await getCitiesOfState(countryCode, stateCode));
+        if (version !== cityLoadVersion) return;
+        resetLocationSelect(citySelect, cities.length ? "Select city" : "No cities listed", false);
+        cities.forEach(city => appendLocationOption(citySelect, city.name, city.name));
         appendOtherLocationOption(citySelect);
     } catch (error) {
+        if (version !== cityLoadVersion) return;
         console.error("Unable to load city data:", error);
         resetLocationSelect(citySelect, "City data unavailable", true);
-        cityManual.hidden = false;
-        cityManual.required = true;
+        setManualLocationField(citySelect, cityManual, true);
     } finally {
-        citySelect.classList.remove("location-select-loading");
+        if (version === cityLoadVersion) citySelect.classList.remove("location-select-loading");
     }
 });
 
@@ -1078,18 +1001,7 @@ function resetFormUi() {
     whatsappCountryCode.disabled = false;
     whatsapp.readOnly = false;
 
-    countryManual.value = "";
-    stateManual.value = "";
-    cityManual.value = "";
-
-    if (!countrySelect.hidden) {
-        countrySelect.value = "";
-        resetLocationSelect(stateSelect, "Select country first", true);
-        resetLocationSelect(citySelect, "Select state first", true);
-        setManualLocationField(countrySelect, countryManual, false);
-        setManualLocationField(stateSelect, stateManual, false);
-        setManualLocationField(citySelect, cityManual, false);
-    }
+    resetLocationFields();
 
     competitionCards.forEach(card => {
         const checkbox = card.querySelector('input[type="checkbox"]');
@@ -1158,6 +1070,9 @@ function buildRegistrationData() {
         return null;
     }
 
+    const location = getRequiredListedLocation();
+    if (!location) return null;
+
     return {
         name: document.getElementById("name").value.trim(),
         email: document.getElementById("email").value.trim(),
@@ -1169,8 +1084,8 @@ function buildRegistrationData() {
         age,
         participant_group: participantGroupKey,
         institution_organization: document.getElementById("institutionOrganization").value.trim(),
-        country: getLocationValue(countrySelect, countryManual),
-        state: getLocationValue(stateSelect, stateManual),
+        country: location.country,
+        state: location.state,
         city: getLocationValue(citySelect, cityManual),
         heard_from: document.getElementById("heardFrom").value,
         competitions: selectedCompetitions
