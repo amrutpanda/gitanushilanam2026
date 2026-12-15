@@ -5,7 +5,7 @@
 <link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Libre+Caslon+Display&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/styles.css?v=20261015-2"><link rel="stylesheet" href="css/competition.css?v=20261127sub3"><link rel="stylesheet" href="css/submissions.css?v=20261127sub2">
-<script src="js/submissions.js?v=20261201-1" defer></script><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" defer></script></head>
+<script src="js/submissions.js?v=20261215-2" defer></script><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" defer></script></head>
 <body class="competition-guide submission-page" data-competition=""><a class="skip-link" href="#main">Skip to content</a><header class="site-header" >
             <nav aria-label="Primary navigation" class="nav shell">
                 <a aria-label="Gitanushilanam 2026 home" class="brand" href="index.html">
@@ -62,11 +62,11 @@
         </header><main id="main" class="shell guide-main"><nav class="guide-breadcrumb" aria-label="Breadcrumb"><a href="index.html">Home</a><span aria-hidden="true">/</span><a href="index.html#competitions">Competitions</a><span aria-hidden="true">/</span><a href="submissions.html">Submissions</a></nav>
 <div class="submission-intro"><p class="guide-eyebrow">Gitanushilanam 2026 · Competition submissions</p><h1>My submissions</h1><p>View your registered competitions and manage your Shloka Recitation and Gita Reel links.</p></div>
 <div class="submission-layout"><div class="submission-workspace"><section class="panel login-panel" id="submissionLogin"><h2>Participant login</h2><p>Use the email and phone number from your participant registration.</p>
-<form id="submissionLoginForm"><label for="submissionEmail">Registered email</label><input id="submissionEmail" type="email" autocomplete="username" maxlength="254" required>
+<form id="submissionLoginForm"><label for="submissionEmail">Registered email</label><input id="submissionEmail" type="email" autocomplete="off" maxlength="254" required>
 <label for="submissionPhone">Registered phone number</label>
 <div class="phone-number-group">
     <select id="submissionPhoneCountryCode" class="country-code-select" aria-label="Phone country code" autocomplete="tel-country-code"><option value="+91" selected>+91 India</option></select>
-    <input id="submissionPhone" type="tel" autocomplete="tel-national" maxlength="50" placeholder="98765 43210" required aria-describedby="submissionPhoneHelp">
+    <input id="submissionPhone" type="tel" autocomplete="off" maxlength="50" placeholder="98765 43210" required aria-describedby="submissionPhoneHelp">
 </div>
 <p id="submissionPhoneHelp" class="field-help">Use your registered phone, which may differ from your WhatsApp number. You can also paste a full number starting with +.</p>
 <div class="verification"><div class="cf-turnstile" data-sitekey="0x4AAAAAAE_c66rSIocTR0zk" data-theme="light" data-size="compact" data-action="participant_submission_login" data-callback="onSubmissionLoginVerified" data-expired-callback="onSubmissionLoginExpired" data-error-callback="onSubmissionLoginError"></div></div>

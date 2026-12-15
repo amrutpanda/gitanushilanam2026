@@ -88,7 +88,14 @@
                 ? `Closes: ${formatTime(selected.deadline)}. You can save, replace or remove your link until then.`
                 : 'Submission deadline: to be announced. Submissions are open; you can save, replace or remove your link.';
     }
+    const schoolSession = () => typeof token === 'string' && token.startsWith('school.');
+    const idleLimit = 5 * 60 * 1000;
+    let lastActivity = 0, pageLeft = false;
+    function clearCredentials() {
+        $('submissionEmail').value = $('submissionPhone').value = '';
+    }
     function signOut(message = '') {
+        clearCredentials();
         token = ''; storage.remove(sessionKey); state = selected = draft = null;
         $('submissionAccount').hidden = true; $('submissionEditor').hidden = true; $('submissionLogin').hidden = false;
         $('competitionCards').replaceChildren(); $('participantName').textContent = $('participantContact').textContent = '';
@@ -159,7 +166,10 @@
         if (loading || !token) return;
         loading = true; $('retrySubmissionLoad').hidden = true; status('submissionPageStatus', 'Loading your submissions…');
         try {
-            state = await request('/api/participant-submissions'); clockOffset = Date.parse(state.server_time) - Date.now();
+            const current = token;
+            const result = await request('/api/participant-submissions');
+            if (current !== token || pageLeft) return;
+            state = result; clockOffset = Date.parse(state.server_time) - Date.now();
             $('submissionLogin').hidden = true; $('submissionAccount').hidden = false;
             $('participantName').textContent = state.participant.name; $('participantContact').textContent = `${state.participant.email} · ${state.participant.phone}`;
             status('submissionPageStatus', ''); renderCards(); renderEditor();
@@ -171,8 +181,17 @@
         if (!verification) { status('submissionLoginStatus', 'Please complete security verification.', true); return; }
         loginBusy = true; const button = $('submissionLoginForm').querySelector('button'); button.disabled = true; status('submissionLoginStatus', 'Signing in…');
         try {
-            const result = await post('/api/participant-submissions/login', { email: $('submissionEmail').value.trim(), phone: internationalPhone(), turnstile_token: verification }, false);
-            token = result.session_token; storage.write(sessionKey, token); status('submissionLoginStatus', ''); await load();
+            const credentials = { email: $('submissionEmail').value.trim(), phone: internationalPhone(), turnstile_token: verification };
+            clearCredentials();
+            const result = await post('/api/participant-submissions/login', credentials, false);
+            if (pageLeft) return;
+            token = result.session_token;
+            // School credentials and sessions must stay out of browser storage.
+            if (schoolSession()) {
+                storage.remove(sessionKey);
+                lastActivity = Date.now();
+            } else storage.write(sessionKey, token);
+            status('submissionLoginStatus', ''); await load();
         } catch (error) { status('submissionLoginStatus', error.message, true); }
         finally { loginBusy = false; button.disabled = false; resetVerification(); }
     });
@@ -210,10 +229,36 @@
         storage.remove(draftKey()); draft = null; status('submissionSaveStatus', ''); await load();
     });
     $('retrySubmissionLoad').addEventListener('click', load);
-    $('submissionLogout').addEventListener('click', async () => {
-        if (busy) return; $('submissionLogout').disabled = true;
-        try { await post('/api/participant-submissions/logout', {}); } catch {} finally { signOut(); }
+    function logout(message = '') {
+        const previous = token;
+        signOut(message);
+        if (previous) request('/api/participant-submissions/logout', {
+            method: 'POST', keepalive: true, headers: { Authorization: 'Bearer ' + previous }
+        }, false).catch(() => {});
+    }
+    $('submissionLogout').addEventListener('click', () => { if (!busy) logout(); });
+    function checkIdle() {
+        if (schoolSession() && Date.now() - lastActivity >= idleLimit) {
+            logout('Signed out due to inactivity. Please log in again.');
+        }
+    }
+    for (const event of ['pointerdown', 'keydown', 'wheel']) {
+        window.addEventListener(event, () => {
+            checkIdle();
+            if (schoolSession()) lastActivity = Date.now();
+        }, { passive: true });
+    }
+    document.addEventListener('visibilitychange', checkIdle);
+    window.addEventListener('pagehide', () => {
+        pageLeft = true;
+        clearCredentials();
+        if (schoolSession()) logout();
     });
-    setInterval(() => { if (selected) controls(); }, 1000);
+    window.addEventListener('pageshow', event => {
+        clearCredentials();
+        if (event.persisted) location.reload();
+    });
+    setInterval(() => { checkIdle(); if (selected) controls(); }, 1000);
+    if (schoolSession()) logout(); // Discard any previously persisted school session.
     if (token) load();
 })();
