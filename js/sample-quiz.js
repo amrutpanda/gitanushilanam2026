@@ -12,7 +12,7 @@ window.createSampleQuiz = function createSampleQuiz(post, onFinish, getName) {
     const get = id => dialog.querySelector('#' + id);
     const api = (action, data = {}) => post('/api/quiz/sample/' + action, data);
     const prefix = 'gita-sample-draft:';
-    let quiz = null, generation = 0, timer, language, issueId, previous;
+    let quiz = null, generation = 0, timer, openingTimer, language, issueId, previous;
     const now = () => quiz.serverTime + Math.max(performance.now() - quiz.tick, Date.now() - quiz.localTime);
     const remaining = ms => {
         const seconds = Math.max(0, Math.ceil(ms / 1000));
@@ -44,6 +44,7 @@ window.createSampleQuiz = function createSampleQuiz(post, onFinish, getName) {
     }
     function reset(keepDraft = false) {
         generation++;
+        clearTimeout(openingTimer);
         clearInterval(timer);
         if (quiz && !keepDraft) forget(quiz.id);
         quiz = null;
@@ -57,6 +58,7 @@ window.createSampleQuiz = function createSampleQuiz(post, onFinish, getName) {
         en: {
             welcome: name => name ? 'Welcome, ' + name + '!' : 'Welcome!',
             heading: 'Quiz instructions',
+            waiting: 'You’re signed in. The Sample Quiz opens on 16 December 2026 at 12:00 AM IST (midnight).',
             first: 'First attempt', previous: count => 'Previous attempts · ' + count,
             active: number => 'Attempt ' + number + ' is in progress. The timer is still running.',
             start: 'Start quiz', resume: 'Resume quiz', close: 'Close',
@@ -74,6 +76,7 @@ window.createSampleQuiz = function createSampleQuiz(post, onFinish, getName) {
         hi: {
             welcome: name => name ? 'स्वागत है, ' + name + '!' : 'आपका स्वागत है!',
             heading: 'प्रश्नोत्तरी के निर्देश',
+            waiting: 'आपने लॉग इन कर लिया है। अभ्यास प्रश्नोत्तरी 16 दिसंबर 2026 को रात 12 बजे (भारतीय समयानुसार) शुरू होगी।',
             first: 'पहला प्रयास', previous: count => 'अब तक के प्रयास · ' + count,
             active: number => 'प्रयास ' + number + ' जारी है। समय की गिनती चल रही है।',
             start: 'शुरू करें', resume: 'जारी रखें', close: 'बंद करें',
@@ -108,7 +111,7 @@ window.createSampleQuiz = function createSampleQuiz(post, onFinish, getName) {
         dialog.scrollTop = 0;
         get('practiceTitle').focus({ preventScroll: true });
     }
-    function showInstructions(attempt) {
+    function showInstructions(attempt, waiting = false) {
         const copy = instructions[language];
         const resume = attempt && !attempt.finished;
         get('practiceTitle').parentElement.lang = language;
@@ -118,30 +121,43 @@ window.createSampleQuiz = function createSampleQuiz(post, onFinish, getName) {
         get('practiceBody').innerHTML = copy.body;
         get('practiceStart').textContent = resume ? copy.resume : copy.start;
         get('practiceClose').textContent = copy.close;
-        if (attempt !== undefined) {
+        if (waiting) {
+            get('practiceInfo').textContent = copy.waiting;
+            get('practiceInfo').classList.add('practice-opening');
+        } else if (attempt !== undefined) {
             get('practiceInfo').textContent = resume ? copy.active(attempt.attempt_no)
                 : attempt ? copy.previous(attempt.attempt_no) : copy.first;
         }
     }
     async function open(selected = 'en') {
+        clearTimeout(openingTimer);
         const version = ++generation;
         language = selected;
         introFrame();
         const start = get('practiceStart'), medium = get('practiceMedium');
         try {
-            const { attempt } = await api('status');
+            const { attempt, opens_at, server_time } = await api('status');
             if (version !== generation) return;
+            const waiting = opens_at != null;
             const resume = attempt && !attempt.finished;
-            previous = resume ? attempt.attempt_no - 1 : attempt?.attempt_no ?? 0;
-            issueId = resume ? attempt.id : crypto.randomUUID();
             if (resume) language = attempt.language;
             medium.disabled = Boolean(resume);
             medium.onchange = () => {
                 language = medium.value;
                 document.getElementById('practiceLanguage').value = language;
-                showInstructions(attempt);
+                showInstructions(attempt, waiting);
             };
-            showInstructions(attempt);
+            showInstructions(attempt, waiting);
+            if (waiting) {
+                start.disabled = true;
+                // An open instructions page rechecks the Worker at midnight, without starting an attempt.
+                openingTimer = setTimeout(() => {
+                    if (generation === version) return open(language);
+                }, Math.max(100, opens_at - server_time));
+                return;
+            }
+            previous = resume ? attempt.attempt_no - 1 : attempt?.attempt_no ?? 0;
+            issueId = resume ? attempt.id : crypto.randomUUID();
             start.onclick = begin;
         } catch (error) {
             if (version !== generation) return;

@@ -140,7 +140,7 @@
             summary.textContent = competition.accepts_links ? (competition.submission?.link ? 'Submitted' : competition.submission ? 'Removed · no active submission' : 'Not submitted') : 'Registered · no link submission on this page.';
             card.append(summary);
             if (competition.key === 'bhagavad_gita_quiz') {
-                summary.textContent = 'Unlimited practice attempts';
+                summary.textContent = 'Unlimited practice from 16 December 2026, 12:00 AM IST (midnight).';
                 quiz.attach(card);
             }
             if (competition.accepts_links) {

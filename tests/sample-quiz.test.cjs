@@ -7,11 +7,11 @@ const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '../js/sample-quiz.js'), 'utf8');
 
 // Run the actual page controller with a deterministic clock and no network.
-async function startQuiz() {
-    let time = 0, tick;
+async function startQuiz(waiting = false) {
+    let time = 0, tick, recheck;
     const calls = [], elements = new Map();
     const element = () => ({
-        style: {}, parentElement: {}, classList: { toggle() {} },
+        style: {}, parentElement: {}, classList: { toggle() {}, add() {} },
         append() {}, focus() {}, setAttribute() {}, replaceChildren() {}, addEventListener() {},
         showModal() { this.open = true; },
         querySelector(selector) {
@@ -25,11 +25,13 @@ async function startQuiz() {
         window, document, crypto: { randomUUID: () => 'attempt' },
         performance: { now: () => time }, Date: { now: () => time },
         sessionStorage: { setItem() {}, getItem() { return null; }, removeItem() {} },
+        setTimeout(fn, delay) { recheck = fn; assert.equal(delay, 5000); }, clearTimeout() {},
         setInterval: fn => { tick = fn; }, clearInterval() {},
     });
     const api = async url => {
         const action = url.split('/').pop();
         calls.push(action);
+        if (action === 'status' && waiting) return { attempt: null, opens_at: 6000, server_time: 1000 };
         if (action === 'status') return { attempt: null };
         if (action === 'start') return {
             started_at: 0, server_time: 0, step_ms: 60_000,
@@ -42,6 +44,16 @@ async function startQuiz() {
     const quiz = window.createSampleQuiz(api, () => {}, () => 'Student');
     const get = id => elements.get('#' + id);
     await quiz.open();
+    if (waiting) {
+        assert.equal(get('practiceStart').disabled, true);
+        assert.equal(get('practiceStart').onclick, undefined);
+        assert.match(get('practiceInfo').textContent, /16 December 2026 at 12:00 AM IST/);
+        assert.deepEqual(calls, ['status']);
+        waiting = false;
+        await recheck();
+        assert.deepEqual(calls, ['status', 'status']);
+        assert.equal(get('practiceStart').disabled, false);
+    }
     await get('practiceStart').onclick();
     return { get, calls, advance(ms) { time += ms; tick(); } };
 }
@@ -81,4 +93,9 @@ test('a backgrounded page catches up and submits once at the absolute deadline',
     assert.equal(get('totalTime').textContent, '0:01');
     advance(1);
     assert.deepEqual(calls, ['status', 'start', 'submit']);
+});
+
+test('before opening, instructions recheck server availability and wait for Start', async () => {
+    const { calls } = await startQuiz(true);
+    assert.deepEqual(calls, ['status', 'status', 'start']);
 });

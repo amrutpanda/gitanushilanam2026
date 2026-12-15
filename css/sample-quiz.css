@@ -39,6 +39,10 @@ html:has(.practice[open]) { overflow: hidden; }
 .practice-intro .practice-facts span { padding-block: 8px; }
 .practice-intro .practice-privacy { font-size: 14px; color: var(--ink-soft); }
 .practice-intro .practice-actions { position: sticky; bottom: 0; padding: 14px 0 max(16px,env(safe-area-inset-bottom)); margin-top: 14px; border-top: 1px solid #e7dabe; background: var(--paper); }
+#practiceInfo.practice-opening {
+    flex-basis: 100%; margin-top: 6px; padding: 10px 14px; border-left: 4px solid var(--gold);
+    background: #f6eddc; border-radius: 8px; color: var(--indigo); font-size: 15px;
+}
 #practiceInfo { color: var(--violet-deep); font-weight: bold; font-size: 14px; }
 .practice .practice-label { font: 800 12px/1.5 Manrope,sans-serif; text-transform: uppercase; letter-spacing: .12em; color: #865511; margin: 0; }
 .practice-facts { display: grid; grid-template-columns: repeat(3,1fr); gap: 2px; margin: 22px 0; overflow: hidden; border-radius: 14px; }
