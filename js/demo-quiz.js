@@ -12,7 +12,7 @@ window.createDemoQuiz = function createDemoQuiz(post, onFinish) {
     const get = id => dialog.querySelector('#' + id);
     const api = (action, data = {}) => post('/api/quiz/demo/' + action, data);
     const prefix = 'gita-demo-draft:';
-    let quiz = null, generation = 0, timer, language, issueId;
+    let quiz = null, generation = 0, timer, language, issueId, previous;
     const now = () => quiz.serverTime + Math.max(performance.now() - quiz.tick, Date.now() - quiz.localTime);
     const remaining = ms => {
         const seconds = Math.max(0, Math.ceil(ms / 1000));
@@ -74,13 +74,13 @@ window.createDemoQuiz = function createDemoQuiz(post, onFinish) {
             const { attempt } = await api('status');
             if (version !== generation) return;
             const resume = attempt && !attempt.finished;
+            previous = resume ? attempt.attempt_no - 1 : attempt?.attempt_no ?? 0;
             issueId = resume ? attempt.id : crypto.randomUUID();
             if (resume) language = attempt.language;
             const medium = language === 'hi' ? 'Hindi' : 'English';
             get('practiceInfo').textContent = resume
                 ? medium + ' · Attempt ' + attempt.attempt_no + ' is in progress. The timer is still running.'
-                : medium + ' · ' + (attempt ? 'Last score ' + attempt.score + '/15 · Attempts ' + attempt.attempt_no : 'First attempt');
-            if (attempt?.finished) forget(attempt.id);
+                : medium + ' · ' + (attempt ? 'Attempts so far · ' + attempt.attempt_no : 'First attempt');
             get('practiceBody').innerHTML = `
                 <p>Practice as often as you like. Your demo score has no effect on the actual competition.</p>
                 <div class="practice-facts"><span><b>15</b> questions</span><span><b>1 min</b> per question</span><span><b>5 min</b> extra review</span></div>
@@ -88,7 +88,7 @@ window.createDemoQuiz = function createDemoQuiz(post, onFinish) {
                 <li>Choose an answer and press Next, or wait for the timer to advance. You can skip a question.</li>
                 <li>When marked “Select all that apply”, choose every correct option. Only a fully correct answer earns one point. There is no negative marking.</li>
                 <li>After question 15, revisit any question. Time saved by moving ahead is added to your review time.</li>
-                <li>Submit early or let the quiz submit at 20 minutes. Keep this tab open and stay connected. A backup is saved at 10 minutes.</li>
+                <li>Submit early or let the quiz submit at 20 minutes. Keep this tab open and stay connected. Answers are sent only on submission. Your score is shown once. Only your attempt count is kept.</li>
                 </ul>`;
             start.textContent = resume ? 'Resume quiz' : 'Start quiz';
             start.onclick = begin;
@@ -104,15 +104,13 @@ window.createDemoQuiz = function createDemoQuiz(post, onFinish) {
         const version = generation;
         get('practiceStart').disabled = get('practiceClose').disabled = true;
         try {
-            const data = await api('start', { id: issueId, language });
+            const data = await api('start', { id: issueId, language, previous });
             if (generation !== version) return;
-            if (data.attempt.finished) return result(data.attempt);
             const { attempt, questions } = data;
-            quiz = { ...attempt, questions, answers: data.answers, position: data.position,
-                current: data.position === questions.length ? 0 : data.position,
-                step: data.step_ms, nextAt: data.next_at, checkpoint: data.checkpoint_at,
-                saved: Boolean(data.saved_at), serverTime: data.server_time, localTime: Date.now(),
-                tick: performance.now(), saving: false, retryAt: 0, submitting: false, locked: false };
+            quiz = { ...attempt, questions, answers: Array(questions.length).fill(0), position: 0, current: 0,
+                step: data.step_ms, nextAt: data.started_at + data.step_ms,
+                serverTime: data.server_time, localTime: Date.now(), tick: performance.now(),
+                submitting: false, locked: false };
             restore();
             renderFrame();
             showQuestion();
@@ -247,23 +245,6 @@ window.createDemoQuiz = function createDemoQuiz(post, onFinish) {
         while (!reviewing() && time >= quiz.nextAt) advance(quiz.nextAt);
         if (before !== quiz.position) showQuestion();
         else paintTime();
-        if (!quiz.saved && !quiz.saving && time >= Math.max(quiz.checkpoint, quiz.retryAt)) checkpoint();
-    }
-    async function checkpoint() {
-        const current = quiz;
-        current.saving = true;
-        try {
-            const data = await api('checkpoint', { id: current.id, answers: current.answers,
-                position: current.position, next_at: current.nextAt });
-            if (quiz !== current || current.locked) return;
-            if (data.attempt.finished) return result(data.attempt);
-            quiz.saved = true;
-            get('practiceNotice').textContent = '10-minute backup saved.';
-        } catch {
-            if (quiz !== current || current.locked) return;
-            current.retryAt = now() + 15_000;
-            get('practiceNotice').textContent = 'Backup delayed. Keep this tab open while we retry.';
-        } finally { current.saving = false; }
     }
     async function submit() {
         const current = quiz;
@@ -277,17 +258,23 @@ window.createDemoQuiz = function createDemoQuiz(post, onFinish) {
         try {
             const data = await api('submit', {id: current.id, answers: current.answers});
             if (quiz === current) result(data.attempt);
-        } catch {
+        } catch (error) {
             if (quiz !== current) return;
+            if (error.status === 404) {
+                reset();
+                onFinish();
+                window.alert('This attempt has closed. Scores are shown once and cannot be retrieved.');
+                return;
+            }
             current.submitting = false;
             onFinish();
-            get('practiceNotice').textContent = 'Submission not confirmed. Reconnect and retry. After time runs out, only the last server backup may be available.';
+            get('practiceNotice').textContent = 'Submission not confirmed. Reconnect and retry before time runs out.';
             get('practiceSubmit').textContent = 'Retry submit';
             get('practiceSubmit').disabled = false;
         }
     }
     function result(attempt) {
-        forget(attempt.id);
+        forget(quiz.id);
         quiz = null;
         clearInterval(timer);
         onFinish();
@@ -297,7 +284,7 @@ window.createDemoQuiz = function createDemoQuiz(post, onFinish) {
             <p class="practice-score">${attempt.score}<span> / ${attempt.total}</span></p>
             <div class="practice-facts"><span><b>${attempt.score}</b> Correct</span>
                 <span><b>${attempt.incorrect}</b> Incorrect</span><span><b>${attempt.unanswered}</b> Unanswered</span></div>
-            <p>This score does not affect your competition result.</p>
+            <p>This score is shown once and does not affect your competition result.</p>
             <div class="practice-actions"><button class="button secondary" id="practiceClose">Close</button>
                 <button class="button" id="practiceAgain">Practice again</button></div></div>`;
         get('practiceClose').onclick = () => reset();
