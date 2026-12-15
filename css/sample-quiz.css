@@ -23,6 +23,22 @@ html:has(.practice[open]) { overflow: hidden; }
 .practice-sheet ul { margin: 22px 0; padding-left: 22px; }
 .practice-sheet li { padding-left: 4px; margin-bottom: 9px; }
 .practice-sheet li::marker { color: var(--gold); }
+#participantName, .practice-intro h2 { overflow-wrap: anywhere; }
+.practice-intro { --pad: clamp(18px, 4vw, 32px); padding: var(--pad) var(--pad) 0; }
+.practice-intro .practice-brand { margin-bottom: 14px; padding-bottom: 14px; }
+.practice-intro h2 { font-size: clamp(26px, 4vw, 36px); line-height: 1.25; outline: none; }
+.practice-intro:lang(hi), .practice-intro:lang(hi) :is(h2, h3, b, button) { font-family: "Noto Sans Devanagari", Mangal, system-ui, sans-serif; }
+.practice-medium, .practice-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px 14px; flex-wrap: wrap; }
+.practice-medium { border-bottom: 1px solid #e7dabe; padding: 4px 0 14px; margin-bottom: 16px; }
+.practice-medium label { font-size: 15px; margin: 0; }
+#practiceMedium { width: auto; min-height: 42px; padding: 6px 10px; font-size: 15px; }
+.practice-heading h3 { font: 700 20px/1.4 "DM Sans",system-ui,sans-serif; margin: 0; }
+.practice-intro p { margin: 0; }
+#practiceBody > p:first-child { margin-top: 6px; }
+.practice-intro :is(.practice-facts, ul) { margin: 14px 0; }
+.practice-intro .practice-facts span { padding-block: 8px; }
+.practice-intro .practice-privacy { font-size: 14px; color: var(--ink-soft); }
+.practice-intro .practice-actions { position: sticky; bottom: 0; padding: 14px 0 max(16px,env(safe-area-inset-bottom)); margin-top: 14px; border-top: 1px solid #e7dabe; background: var(--paper); }
 #practiceInfo { color: var(--violet-deep); font-weight: bold; font-size: 14px; }
 .practice .practice-label { font: 800 12px/1.5 Manrope,sans-serif; text-transform: uppercase; letter-spacing: .12em; color: #865511; margin: 0; }
 .practice-facts { display: grid; grid-template-columns: repeat(3,1fr); gap: 2px; margin: 22px 0; overflow: hidden; border-radius: 14px; }
@@ -70,6 +86,11 @@ html:has(.practice[open]) { overflow: hidden; }
     .practice { width: 100vw; max-height: 100dvh; border-radius: 14px; }
     .practice:has(.practice-exam) { border-radius: 0; }
     .practice-exam { height: 100dvh; }
+    .practice-intro .practice-brand { padding-bottom: 10px; margin-bottom: 10px; }
+    .practice-intro .practice-medium { margin-bottom: 10px; padding-bottom: 10px; }
+    .practice-intro :is(.practice-facts, ul) { margin: 10px 0; }
+    .practice-intro li { margin-bottom: 6px; }
+    .practice-intro .practice-actions { margin-top: 10px; padding: 10px 0 max(12px,env(safe-area-inset-bottom)); }
     .practice-scroll { padding: 20px 16px; }
     .practice-exam header { padding: 14px 16px; }
     .practice-brand { font-size: 22px; gap: 7px; }
@@ -89,14 +110,14 @@ html:has(.practice[open]) { overflow: hidden; }
     #practiceConfirm strong { width: 100%; }
 }
 
-[data-demo-quiz] .brand-logo { width: 74px; height: 74px; }
-[data-demo-quiz] .guide-main { padding-top: 135px; }
-[data-demo-quiz] .guide-hero { padding-block: 42px; }
-#demoAccess { scroll-margin-top: 125px; }
-#demoAccess .guide-section a { text-decoration: underline; color: var(--violet-deep); }
-#demoAccess .submission-card { border-top: 4px solid var(--gold); }
+[data-sample-quiz] .brand-logo { width: 74px; height: 74px; }
+[data-sample-quiz] .guide-main { padding-top: 135px; }
+[data-sample-quiz] .guide-hero { padding-block: 42px; }
+#sampleAccess { scroll-margin-top: 125px; }
+#sampleAccess .guide-section a { text-decoration: underline; color: var(--violet-deep); }
+#sampleAccess .submission-card { border-top: 4px solid var(--gold); }
 @media(max-width: 600px) {
-    [data-demo-quiz] .brand-logo { width: 56px; height: 56px; }
-    [data-demo-quiz] .guide-main { padding-top: 112px; }
-    [data-demo-quiz] .guide-hero { padding-block: 30px; }
+    [data-sample-quiz] .brand-logo { width: 56px; height: 56px; }
+    [data-sample-quiz] .guide-main { padding-top: 112px; }
+    [data-sample-quiz] .guide-hero { padding-block: 30px; }
 }
