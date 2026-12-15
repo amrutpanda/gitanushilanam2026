@@ -1,6 +1,7 @@
 (() => {
     const $ = id => document.getElementById(id), active = document.body.dataset.competition;
     const api = ['localhost', '127.0.0.1'].includes(location.hostname) ? 'http://127.0.0.1:8787' : 'https://gitanushilanam-portal.panda2amrut.workers.dev';
+    const demoPage = document.body.hasAttribute('data-demo-quiz');
     const sessionKey = 'gitanushilanam-participant-submission-session';
     const storage = {
         read(key, fallback = null) { try { return JSON.parse(sessionStorage.getItem(key)) ?? fallback; } catch { return fallback; } },
@@ -88,6 +89,7 @@
                 ? `Closes: ${formatTime(selected.deadline)}. You can save, replace or remove your link until then.`
                 : 'Submission deadline: to be announced. Submissions are open; you can save, replace or remove your link.';
     }
+    const quiz = window.createDemoQuiz(post, () => { lastActivity = Date.now(); });
     const schoolSession = () => typeof token === 'string' && token.startsWith('school.');
     const idleLimit = 5 * 60 * 1000;
     let lastActivity = 0, pageLeft = false;
@@ -95,12 +97,16 @@
         $('submissionEmail').value = $('submissionPhone').value = '';
     }
     function signOut(message = '') {
+        quiz.reset();
         clearCredentials();
         token = ''; storage.remove(sessionKey); state = selected = draft = null;
-        $('submissionAccount').hidden = true; $('submissionEditor').hidden = true; $('submissionLogin').hidden = false;
+        $('submissionAccount').hidden = true; $('submissionLogin').hidden = false;
         $('competitionCards').replaceChildren(); $('participantName').textContent = $('participantContact').textContent = '';
-        $('videoLink').value = ''; $('savedSubmissionLink').removeAttribute('href'); $('savedSubmissionLink').hidden = true;
-        $('savedSubmissionStatus').textContent = $('savedSubmissionTime').textContent = '';
+        if (!demoPage) {
+            $('submissionEditor').hidden = true;
+            $('videoLink').value = ''; $('savedSubmissionLink').removeAttribute('href'); $('savedSubmissionLink').hidden = true;
+            $('savedSubmissionStatus').textContent = $('savedSubmissionTime').textContent = '';
+        }
         $('submissionLogout').disabled = false; $('retrySubmissionLoad').hidden = true; status('submissionPageStatus', ''); status('submissionLoginStatus', message, Boolean(message));
     }
     async function request(path, options = {}, authenticated = true) {
@@ -125,19 +131,24 @@
     function renderCards() {
         $('competitionCards').replaceChildren();
         for (const competition of state.competitions) {
+            if (demoPage && competition.key !== 'bhagavad_gita_quiz') continue;
             const card = document.createElement('article'); card.className = 'panel submission-card';
             if (competition.key === active) card.setAttribute('aria-current', 'page');
             const title = document.createElement('h3'); title.textContent = competition.name; card.append(title);
             const summary = document.createElement('p');
             summary.textContent = competition.accepts_links ? (competition.submission?.link ? 'Submitted' : competition.submission ? 'Removed · no active submission' : 'Not submitted') : 'Registered · no link submission on this page.';
             card.append(summary);
+            if (competition.key === 'bhagavad_gita_quiz') {
+                summary.textContent = 'Unlimited practice attempts';
+                quiz.attach(card);
+            }
             if (competition.accepts_links) {
                 const link = document.createElement('a'); link.className = 'button secondary'; link.href = competition.page;
                 link.textContent = competition.closed ? 'View submission' : 'Manage submission'; card.append(link);
             }
             $('competitionCards').append(card);
         }
-        if (!state.competitions.length) $('competitionCards').textContent = 'No competitions are currently selected in your registration. Please contact the organizers.';
+        if (!demoPage && !state.competitions.length) $('competitionCards').textContent = 'No competitions are currently selected in your registration. Please contact the organizers.';
     }
     function renderEditor() {
         selected = state.competitions.find(c => c.key === active && c.accepts_links) || null;
@@ -164,7 +175,7 @@
     }
     async function load() {
         if (loading || !token) return;
-        loading = true; $('retrySubmissionLoad').hidden = true; status('submissionPageStatus', 'Loading your submissions…');
+        loading = true; $('retrySubmissionLoad').hidden = true; status('submissionPageStatus', demoPage ? 'Checking quiz registration…' : 'Loading your submissions…');
         try {
             const current = token;
             const result = await request('/api/participant-submissions');
@@ -172,7 +183,14 @@
             state = result; clockOffset = Date.parse(state.server_time) - Date.now();
             $('submissionLogin').hidden = true; $('submissionAccount').hidden = false;
             $('participantName').textContent = state.participant.name; $('participantContact').textContent = `${state.participant.email} · ${state.participant.phone}`;
-            status('submissionPageStatus', ''); renderCards(); renderEditor();
+            status('submissionPageStatus', ''); renderCards();
+            if (demoPage) {
+                const demo = $('openDemoQuiz');
+                if (demo) {
+                    demo.closest('article').scrollIntoView({ block: 'center' });
+                    demo.focus({ preventScroll: true });
+                } else status('submissionPageStatus', 'The demo is for participants registered for the Bhagavad Gita Quiz.', true);
+            } else renderEditor();
         } catch (error) { if (token) { status('submissionPageStatus', error.message, true); $('retrySubmissionLoad').hidden = false; } }
         finally { loading = false; if (selected) controls(); }
     }
@@ -195,7 +213,7 @@
         } catch (error) { status('submissionLoginStatus', error.message, true); }
         finally { loginBusy = false; button.disabled = false; resetVerification(); }
     });
-    $('videoLink').addEventListener('input', () => {
+    $('videoLink')?.addEventListener('input', () => {
         if (!selected || busy) return;
         draft = { link: $('videoLink').value, expectedRevision: draft?.expectedRevision ?? selected.submission?.revision ?? 0 };
         storage.write(draftKey(), draft); status('submissionSaveStatus', ''); $('submissionDraftNotice').textContent = 'Unsaved changes.';
@@ -219,11 +237,11 @@
             }
         } finally { busy = false; if (selected) controls(); }
     }
-    $('submissionLinkForm').addEventListener('submit', e => { e.preventDefault(); mutate('save'); });
-    $('removeSubmission').addEventListener('click', () => {
+    $('submissionLinkForm')?.addEventListener('submit', e => { e.preventDefault(); mutate('save'); });
+    $('removeSubmission')?.addEventListener('click', () => {
         if (confirm('Remove your current submission? You will have no active link for this competition until you save another one before the deadline.')) mutate('remove');
     });
-    $('reloadSubmission').addEventListener('click', async () => {
+    $('reloadSubmission')?.addEventListener('click', async () => {
         if (busy || loading) return;
         if (draft && !confirm('Discard this tab’s unsaved changes and load the latest saved submission?')) return;
         storage.remove(draftKey()); draft = null; status('submissionSaveStatus', ''); await load();
@@ -238,7 +256,7 @@
     }
     $('submissionLogout').addEventListener('click', () => { if (!busy) logout(); });
     function checkIdle() {
-        if (schoolSession() && Date.now() - lastActivity >= idleLimit) {
+        if (schoolSession() && !quiz.running() && Date.now() - lastActivity >= idleLimit) {
             logout('Signed out due to inactivity. Please log in again.');
         }
     }
@@ -252,6 +270,7 @@
     window.addEventListener('pagehide', () => {
         pageLeft = true;
         clearCredentials();
+        quiz.reset(true);
         if (schoolSession()) logout();
     });
     window.addEventListener('pageshow', event => {

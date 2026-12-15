@@ -1,0 +1,102 @@
+.practice-launch { margin-top: auto; }
+.submission-page .practice-launch label { margin-top: 8px; }
+.submission-page .practice-launch select { min-height: 44px; padding: 8px 12px; font-size: 15px; }
+.practice-launch button { width: 100%; }
+html:has(.practice[open]) { overflow: hidden; }
+.practice {
+    color: var(--ink); border: 0; padding: 0; margin: auto;
+    width: min(760px, 94vw); max-width: none; max-height: 94dvh;
+    background: var(--paper); border-radius: 24px; box-shadow: 0 22px 66px #68502426, 0 0 0 1px #d798314d;
+    font: 400 16px/1.6 "DM Sans", system-ui, sans-serif; overscroll-behavior: contain;
+}
+/* Same cream and gold wash as the Bhagavad Gita Quiz competition guide. */
+.practice::backdrop { background: radial-gradient(ellipse at 95% 12%, #f5e6c8 0, transparent 38%), #fbf8f1; }
+.practice-sheet, .practice-scroll { background: radial-gradient(ellipse at 100% 0%, #f5e6c877, transparent 45%), var(--paper); }
+.practice-brand { display: flex; align-items: center; gap: 10px; color: var(--indigo); font: 600 26px/1.15 "Libre Caslon Display",Georgia,serif; }
+.practice-brand svg { color: #ac721c; width: 34px; flex: none; }
+.practice-sheet .practice-brand { padding-bottom: 18px; margin-bottom: 20px; border-bottom: 1px solid #e7dabe; }
+.practice-result .practice-brand { justify-content: center; }
+.practice-exam .practice-brand { font-size: 23px; margin-bottom: 9px; color: #fff9e9; }
+.practice-exam .practice-brand svg { color: var(--gold-bright); width: 28px; }
+.practice-sheet { padding: clamp(22px, 5vw, 44px); border-top: 5px solid var(--gold); }
+.practice-sheet h2 { font-size: clamp(34px,5vw,46px); margin: 8px 0; }
+.practice-sheet ul { margin: 22px 0; padding-left: 22px; }
+.practice-sheet li { padding-left: 4px; margin-bottom: 9px; }
+.practice-sheet li::marker { color: var(--gold); }
+#practiceInfo { color: var(--violet-deep); font-weight: bold; font-size: 14px; }
+.practice .practice-label { font: 800 12px/1.5 Manrope,sans-serif; text-transform: uppercase; letter-spacing: .12em; color: #865511; margin: 0; }
+.practice-facts { display: grid; grid-template-columns: repeat(3,1fr); gap: 2px; margin: 22px 0; overflow: hidden; border-radius: 14px; }
+.practice-facts span { background: #f6eddc; text-align: center; color: #664518; font-size: 14px; padding: 14px 6px; }
+.practice-facts b { display: block; font: 800 22px/1.4 Manrope,sans-serif; color: var(--indigo); }
+.practice-actions, .practice-exam header, #practiceConfirm { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.practice-sheet .practice-actions { margin-top: 26px; }
+.practice-exam { display: flex; flex-direction: column; height: min(780px, 94dvh); }
+.practice-exam header { background: var(--indigo); color: white; padding: 18px 28px; }
+.practice-exam header .practice-label { color: #ffda91; font-size: 11px; }
+.practice-exam header strong { font: 700 20px/1.5 Manrope,sans-serif; }
+.practice-timers { display: flex; text-align: right; font-size: 12px; color: #e3e6ff; gap: 24px; }
+.practice-timers b { display: block; font: 700 22px/1.3 Manrope,sans-serif; color: white; font-variant-numeric: tabular-nums; }
+#stepTime { color: #ffda91; }
+.practice-meter { flex: 0 0 5px; background: #eae4d8; }
+.practice-meter i { display: block; height: 100%; background: var(--gold); }
+.practice-scroll { overflow: auto; overscroll-behavior: contain; flex: 1; padding: 26px 30px; }
+.practice .practice-kind { display: inline-block; color: #4c3c86; background: #f0edf9; border-radius: 7px; padding: 5px 10px; margin: 0 0 12px; font: 700 13px/1.45 Manrope,sans-serif; }
+#practiceQuestion { font: 700 clamp(18px, 2.4vw, 21px)/1.5 "DM Sans", system-ui, sans-serif; margin-bottom: 18px; outline: none; }
+#practiceOptions { display: grid; gap: 10px; }
+#practiceOptions label {
+    display: grid; grid-template-columns: 20px 18px 1fr; align-items: center; gap: 10px;
+    margin: 0; padding: 14px 16px; border: 1px solid #dad7de; background: white; border-radius: 12px;
+    font: 500 16px/1.5 "DM Sans",system-ui,sans-serif; cursor: pointer; overflow-wrap: anywhere;
+}
+#practiceOptions b { color: var(--violet-deep); }
+#practiceOptions label:hover { border-color: var(--violet); }
+#practiceOptions label:has(:checked) { border-color: var(--violet); box-shadow: inset 0 0 0 1px var(--violet); background: #f2effb; }
+#practiceOptions input { width: 19px; height: 19px; min-height: 0; padding: 0; margin: 0; accent-color: var(--violet-deep); }
+#practiceQuestion:lang(hi), #practiceOptions:lang(hi) label { font-family: "Noto Sans Devanagari", Mangal, system-ui, sans-serif; line-height: 1.65; }
+.practice-exam footer { padding: 14px 28px; background: var(--paper); border-top: 1px solid var(--line); }
+#practiceCount { margin-right: auto; color: var(--ink-soft); font-size: 14px; font-weight: 600; }
+#practiceNotice { color: var(--ink-soft); font-size: 13px; margin: 0 0 6px; }
+#practiceNotice:empty { display: none; }
+#practiceConfirm { flex-wrap: wrap; padding-bottom: 12px; }
+#practiceConfirm strong { margin-right: auto; font-size: 15px; }
+#practiceMap { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+#practiceMap button { width: 36px; height: 36px; cursor: pointer; color: var(--ink); font-size: 14px; background: white; border: 1px solid #cdc8d9; border-radius: 9px; }
+#practiceMap .answered { background: #e7f3ee; color: #1c5f4b; border-color: #a1c5b8; }
+#practiceMap button[aria-current] { background: var(--indigo); color: white; border-color: var(--indigo); }
+.practice-result { text-align: center; }
+.practice-result .practice-score { margin: 16px 0; color: var(--indigo); font: 800 64px/1.15 Manrope,sans-serif; }
+.practice-score span { font-size: 26px; color: var(--ink-soft); }
+@media(max-width: 600px) {
+    .practice { width: 100vw; max-height: 100dvh; border-radius: 14px; }
+    .practice:has(.practice-exam) { border-radius: 0; }
+    .practice-exam { height: 100dvh; }
+    .practice-scroll { padding: 20px 16px; }
+    .practice-exam header { padding: 14px 16px; }
+    .practice-brand { font-size: 22px; gap: 7px; }
+    .practice-exam .practice-brand { font-size: clamp(15px,4.3vw,19px); margin-bottom: 6px; }
+    .practice-exam .practice-brand svg { width: 20px; }
+    .practice-exam header strong { font-size: 16px; }
+    .practice-exam header .practice-label { font-size: 10px; letter-spacing: .04em; }
+    .practice-timers { gap: 12px; font-size: 11px; }
+    .practice-timers b { font-size: 18px; }
+    .practice-exam footer { padding: 10px 12px max(12px,env(safe-area-inset-bottom)); }
+    #practiceCount { font-size: 12px; }
+    #practiceOptions label { grid-template-columns: 18px 14px 1fr; padding: 12px; gap: 8px; }
+    .practice .button { padding: 10px 13px; font-size: 13px; }
+    .practice-actions { gap: 6px; }
+    .practice-facts span { font-size: 12px; }
+    .practice-facts b { font-size: 18px; }
+    #practiceConfirm strong { width: 100%; }
+}
+
+[data-demo-quiz] .brand-logo { width: 74px; height: 74px; }
+[data-demo-quiz] .guide-main { padding-top: 135px; }
+[data-demo-quiz] .guide-hero { padding-block: 42px; }
+#demoAccess { scroll-margin-top: 125px; }
+#demoAccess .guide-section a { text-decoration: underline; color: var(--violet-deep); }
+#demoAccess .submission-card { border-top: 4px solid var(--gold); }
+@media(max-width: 600px) {
+    [data-demo-quiz] .brand-logo { width: 56px; height: 56px; }
+    [data-demo-quiz] .guide-main { padding-top: 112px; }
+    [data-demo-quiz] .guide-hero { padding-block: 30px; }
+}
