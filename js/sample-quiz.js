@@ -21,8 +21,8 @@ window.createSampleQuiz = function createSampleQuiz(post, onFinish, getName) {
     function remember() {
         // No email, token, name, question text or grading data. Reading the draft
         // requires the Worker to return this random attempt ID after login.
-        const { id, answers, position, nextAt, current } = quiz;
-        try { sessionStorage.setItem(prefix + id, JSON.stringify({ answers, position, nextAt, deadline: quiz.originalDeadline, current })); } catch {}
+        const { id, answers, position, nextAt, deadline } = quiz;
+        try { sessionStorage.setItem(prefix + id, JSON.stringify({ answers, position, nextAt, deadline })); } catch {}
     }
     function forget(id) {
         try { sessionStorage.removeItem(prefix + id); } catch {}
@@ -30,16 +30,15 @@ window.createSampleQuiz = function createSampleQuiz(post, onFinish, getName) {
     function restore() {
         try {
             const draft = JSON.parse(sessionStorage.getItem(prefix + quiz.id));
-            if (!draft || draft.deadline !== quiz.originalDeadline || !Array.isArray(draft.answers) ||
+            if (!draft || draft.deadline !== quiz.deadline || !Array.isArray(draft.answers) ||
                 draft.answers.length !== quiz.questions.length ||
                 !draft.answers.every((a,i) => Number.isInteger(a) && a >= 0 && a <= 15 &&
                     (quiz.questions[i].multiple || !(a & (a-1)))) ||
-                !Number.isInteger(draft.position) || draft.position < quiz.position || draft.position > quiz.questions.length ||
-                !Number.isInteger(draft.current) || draft.current < 0 || draft.current >= quiz.questions.length ||
-                !Number.isSafeInteger(draft.nextAt) || draft.nextAt > now() + quiz.step + 1000) return;
+                !Number.isInteger(draft.position) || draft.position < 0 || draft.position >= quiz.questions.length ||
+                !Number.isSafeInteger(draft.nextAt) || draft.nextAt > quiz.deadline ||
+                draft.nextAt > now() + quiz.step + 1000) return;
             quiz.answers = draft.answers;
             quiz.position = draft.position;
-            quiz.current = draft.position === quiz.questions.length ? draft.current : draft.position;
             quiz.nextAt = draft.nextAt;
         } catch {}
     }
@@ -62,14 +61,15 @@ window.createSampleQuiz = function createSampleQuiz(post, onFinish, getName) {
             active: number => 'Attempt ' + number + ' is in progress. The timer is still running.',
             start: 'Start quiz', resume: 'Resume quiz', close: 'Close',
             body: `<p>Practice as often as you like. Your score won’t affect the competition.</p>
-                <div class="practice-facts"><span><b>15</b> questions</span><span><b>1 min</b> per question</span><span><b>5 min</b> for review</span></div>
+                <div class="practice-facts"><span><b>15</b> questions</span><span><b>1 min</b> per question</span><span><b>15 min</b> total limit</span></div>
                 <ul>
-                    <li>Select <strong>Next</strong> to move on or skip. Each question advances automatically after one minute.</li>
-                    <li>Select all correct options for multiple-answer questions. Only fully correct answers earn a point. There is no negative marking.</li>
-                    <li>After question 15, you have five minutes to check and change any answer, even if you finish early.</li>
-                    <li>Select <strong>Submit</strong> at any time. The quiz submits automatically when review ends. Keep this tab open and stay connected.</li>
+                    <li>Choose <strong>Next</strong> to move ahead or skip. After 60 seconds, the quiz advances automatically.</li>
+                    <li><strong>No review.</strong> Once you leave a question, you cannot return to it.</li>
+                    <li>The 15-minute timer starts when you press <strong>Start quiz</strong>. Pressing <strong>Next</strong> never deducts extra time.</li>
+                    <li>For multiple answers, select all correct options. A fully correct answer earns one point. There is no negative marking.</li>
+                    <li>You can <strong>Submit</strong> early. Answers are submitted automatically when time runs out on question 15 or the overall timer reaches zero, whichever comes first.</li>
                 </ul>
-                <p class="practice-privacy">Answers are sent only on submission. Your score appears once. Only your attempt count is saved.</p>`
+                <p class="practice-privacy">Keep this tab open and stay connected. Answers are sent only on submission. Your score appears once. Only your attempt count is saved.</p>`
         },
         hi: {
             welcome: name => name ? 'स्वागत है, ' + name + '!' : 'आपका स्वागत है!',
@@ -78,14 +78,15 @@ window.createSampleQuiz = function createSampleQuiz(post, onFinish, getName) {
             active: number => 'प्रयास ' + number + ' जारी है। समय की गिनती चल रही है।',
             start: 'शुरू करें', resume: 'जारी रखें', close: 'बंद करें',
             body: `<p>जितनी बार चाहें अभ्यास करें। इन अंकों का प्रतियोगिता के परिणाम पर कोई असर नहीं पड़ेगा।</p>
-                <div class="practice-facts"><span><b>15</b> प्रश्न</span><span><b>1 मिनट</b> प्रति प्रश्न</span><span><b>5 मिनट</b> समीक्षा के लिए</span></div>
+                <div class="practice-facts"><span><b>15</b> प्रश्न</span><span><b>1 मिनट</b> प्रति प्रश्न</span><span><b>15 मिनट</b> कुल समय</span></div>
                 <ul>
-                    <li>आगे बढ़ने या प्रश्न छोड़ने के लिए <strong lang="en">Next</strong> दबाएँ। एक मिनट बाद अगला प्रश्न अपने आप आएगा।</li>
-                    <li>यदि किसी प्रश्न के एक से अधिक उत्तर सही हैं, तो सभी सही विकल्प चुनें। पूरी तरह सही उत्तर पर एक अंक मिलेगा। गलत उत्तर पर अंक नहीं कटेंगे।</li>
-                    <li>प्रश्न 15 के बाद उत्तर जाँचने और बदलने के लिए पाँच मिनट मिलेंगे। जल्दी पूरा करने पर भी यह समय नहीं बढ़ेगा।</li>
-                    <li>उत्तर जमा करने के लिए कभी भी <strong lang="en">Submit</strong> दबाएँ। समीक्षा का समय समाप्त होते ही उत्तर अपने आप जमा हो जाएँगे। यह टैब खुला रखें और इंटरनेट से जुड़े रहें।</li>
+                    <li>आगे बढ़ने या प्रश्न छोड़ने के लिए <strong lang="en">Next</strong> दबाएँ। 60 सेकंड बाद अगला प्रश्न अपने आप आएगा।</li>
+                    <li><strong>समीक्षा का समय नहीं मिलेगा।</strong> आगे बढ़ने के बाद आप पिछले प्रश्न पर वापस नहीं जा सकते।</li>
+                    <li><strong>शुरू करें</strong> दबाते ही 15 मिनट की गिनती शुरू होगी। <strong lang="en">Next</strong> दबाने पर कुल समय से अतिरिक्त समय नहीं कटेगा।</li>
+                    <li>एक से अधिक सही उत्तर हों तो सभी सही विकल्प चुनें। पूरी तरह सही उत्तर पर एक अंक मिलेगा। गलत उत्तर पर अंक नहीं कटेंगे।</li>
+                    <li>आप कभी भी <strong lang="en">Submit</strong> दबा सकते हैं। प्रश्न 15 का समय या कुल समय, जो भी पहले समाप्त होगा, उसी समय उत्तर अपने आप जमा हो जाएँगे।</li>
                 </ul>
-                <p class="practice-privacy">उत्तर जमा करते समय ही भेजे जाते हैं। अंक एक बार दिखेंगे। केवल प्रयासों की संख्या दर्ज होगी।</p>`
+                <p class="practice-privacy">यह टैब खुला रखें और इंटरनेट से जुड़े रहें। उत्तर जमा करते समय ही भेजे जाते हैं। अंक एक बार दिखेंगे। केवल प्रयासों की संख्या दर्ज होगी।</p>`
         }
     };
     function introFrame() {
@@ -158,19 +159,11 @@ window.createSampleQuiz = function createSampleQuiz(post, onFinish, getName) {
             const data = await api('start', { id: issueId, language, previous });
             if (generation !== version) return;
             const { attempt, questions } = data;
-            quiz = { ...attempt, questions, answers: Array(questions.length).fill(0), position: 0, current: 0,
-                step: data.step_ms, nextAt: data.started_at + data.step_ms, reviewMs: data.review_ms,
-                originalDeadline: data.started_at + questions.length * data.step_ms + data.review_ms,
+            quiz = { ...attempt, questions, answers: Array(questions.length).fill(0), position: 0,
+                step: data.step_ms, nextAt: data.started_at + data.step_ms,
                 serverTime: data.server_time, localTime: Date.now(), tick: performance.now(),
                 submitting: false, locked: false };
             restore();
-            if (quiz.deadline < quiz.originalDeadline) {
-                // A different tab may already have entered review.
-                quiz.position = questions.length;
-                quiz.nextAt = quiz.deadline - quiz.reviewMs;
-            } else if (reviewing()) {
-                startReview(quiz.nextAt);
-            }
             renderFrame();
             dialog.scrollTop = 0;
             showQuestion();
@@ -186,11 +179,10 @@ window.createSampleQuiz = function createSampleQuiz(post, onFinish, getName) {
     function renderFrame() {
         dialog.innerHTML = `<div class="practice-exam">
             <header><div>${brand}<p class="practice-label" id="practiceStage"></p><strong id="practiceTitle"></strong></div>
-              <div class="practice-timers"><span id="stepLabel">Question<b id="stepTime"></b></span><span><span id="totalLabel">Max left</span><b id="totalTime"></b></span></div>
+              <div class="practice-timers"><span id="stepLabel">Question<b id="stepTime"></b></span><span><span id="totalLabel">Total left</span><b id="totalTime"></b></span></div>
             </header>
             <div class="practice-meter"><i id="stepMeter"></i></div>
             <div class="practice-scroll" id="practiceScroll">
-              <nav id="practiceMap" aria-label="Review questions" hidden></nav>
               <p class="practice-kind" id="practiceKind"></p>
               <h3 tabindex="-1" id="practiceQuestion"></h3>
               <div id="practiceOptions" role="group" aria-labelledby="practiceQuestion" aria-describedby="practiceKind"></div>
@@ -210,8 +202,8 @@ window.createSampleQuiz = function createSampleQuiz(post, onFinish, getName) {
             const position = quiz.position;
             tick();
             if (!quiz || quiz.locked || position !== quiz.position) return;
-            if (reviewing()) quiz.current = (quiz.current + 1) % quiz.questions.length;
-            else advance(now());
+            if (quiz.position === quiz.questions.length - 1) return;
+            advance(now());
             showQuestion();
         };
         get('practiceSubmit').onclick = () => {
@@ -229,44 +221,14 @@ window.createSampleQuiz = function createSampleQuiz(post, onFinish, getName) {
         };
         get('practiceFinish').onclick = submit;
     }
-    function reviewing() { return quiz.position === quiz.questions.length; }
     function advance(at) {
         quiz.position++;
-        if (reviewing()) {
-            quiz.current = Math.max(0, quiz.answers.indexOf(0));
-            startReview(at);
-        } else {
-            quiz.current = quiz.position;
-            quiz.nextAt = Math.floor(at + quiz.step);
-        }
+        // Only the question clock restarts. The Worker fixes the overall deadline at Start.
+        quiz.nextAt = Math.min(quiz.deadline, Math.floor(at + quiz.step));
     }
-    function startReview(at) {
-        quiz.nextAt = Math.floor(at);
-        quiz.deadline = Math.min(quiz.deadline, quiz.nextAt + quiz.reviewMs);
-        if (quiz.deadline < quiz.originalDeadline && now() < quiz.deadline) syncReview();
-    }
-    async function syncReview() {
-        const current = quiz;
-        if (!current || current.locked || current.syncing || !reviewing()) return;
-        current.syncing = true;
-        try {
-            // No selections are sent until submission. The Worker can only shorten the window.
-            const { attempt } = await api('review', { id: current.id, at: current.nextAt });
-            if (quiz !== current || current.locked) return;
-            current.deadline = Math.min(current.deadline, attempt.deadline);
-            current.retryReview = false;
-            get('practiceNotice').textContent = '';
-            tick();
-        } catch {
-            if (quiz !== current || current.locked) return;
-            current.retryReview = true;
-            get('practiceNotice').textContent = 'Review timer is running. Stay connected to submit your answers.';
-        } finally { current.syncing = false; }
-    }
-    window.addEventListener('online', () => { if (quiz?.retryReview) syncReview(); });
     function showQuestion() {
-        const index = quiz.current, q = quiz.questions[index], review = reviewing();
-        get('practiceStage').textContent = review ? 'Sample Quiz · Review' : 'Sample Quiz · ' + (quiz.language === 'hi' ? 'Hindi' : 'English');
+        const index = quiz.position, q = quiz.questions[index];
+        get('practiceStage').textContent = 'Sample Quiz · ' + (quiz.language === 'hi' ? 'Hindi' : 'English');
         get('practiceTitle').textContent = 'Question ' + (index + 1) + ' of ' + quiz.questions.length;
         get('practiceKind').textContent = q.multiple ? 'Multiple answers · Select all that apply' : 'Select one answer';
         const title = get('practiceQuestion'), group = get('practiceOptions');
@@ -279,8 +241,8 @@ window.createSampleQuiz = function createSampleQuiz(post, onFinish, getName) {
             input.name = 'practice-choice';
             input.checked = Boolean(quiz.answers[index] & (1 << i));
             input.onchange = () => {
-                if (quiz.locked || quiz.current !== index) return;
-                if (now() >= (reviewing() ? quiz.deadline : quiz.nextAt)) { tick(); return; }
+                if (quiz.locked || quiz.position !== index) return;
+                if (now() >= quiz.nextAt) { tick(); return; }
                 quiz.answers[index] = q.multiple ? quiz.answers[index] ^ (1 << i) : (1 << i);
                 updateCount();
                 remember();
@@ -290,10 +252,9 @@ window.createSampleQuiz = function createSampleQuiz(post, onFinish, getName) {
             label.append(input, letter, document.createTextNode(option));
             group.append(label);
         });
-        get('practiceMap').hidden = !review;
-        get('stepLabel').hidden = review;
-        get('totalLabel').textContent = review ? 'Review left' : 'Max left';
-        get('practiceNext').textContent = !review && index === quiz.questions.length - 1 ? 'Next · Review' : 'Next →';
+        const last = index === quiz.questions.length - 1;
+        get('practiceNext').hidden = last;
+        get('practiceSubmit').classList.toggle('secondary', !last);
         updateCount();
         remember();
         get('practiceScroll').scrollTop = 0;
@@ -302,36 +263,24 @@ window.createSampleQuiz = function createSampleQuiz(post, onFinish, getName) {
     }
     function updateCount() {
         get('practiceCount').textContent = quiz.answers.filter(Boolean).length + ' / ' + quiz.questions.length + ' answered';
-        if (!reviewing()) return;
-        const map = get('practiceMap');
-        map.replaceChildren();
-        quiz.answers.forEach((mask, i) => {
-            const button = document.createElement('button');
-            button.textContent = String(i + 1);
-            button.className = mask ? 'answered' : '';
-            button.setAttribute('aria-label', 'Question ' + (i + 1) + (mask ? ', answered' : ', unanswered'));
-            if (i === quiz.current) button.setAttribute('aria-current', 'step');
-            button.onclick = () => { quiz.current = i; showQuestion(); };
-            map.append(button);
-        });
     }
     function paintTime() {
         const time = now();
-        const left = reviewing() ? quiz.deadline - time :
-            quiz.nextAt - time + (quiz.questions.length - quiz.position - 1) * quiz.step + quiz.reviewMs;
         const step = quiz.nextAt - time;
-        get('totalTime').textContent = remaining(left);
+        get('totalTime').textContent = remaining(quiz.deadline - time);
         get('stepTime').textContent = remaining(step);
-        get('stepMeter').style.width = Math.max(0, Math.min(100, 100 * (reviewing() ? left / quiz.reviewMs : step / quiz.step))) + '%';
+        get('stepMeter').style.width = Math.max(0, Math.min(100, 100 * step / quiz.step)) + '%';
     }
     function tick() {
         if (!quiz || quiz.locked) return;
         const time = now();
         if (time >= quiz.deadline) { submit(); return; }
         const before = quiz.position;
-        // Catch up after a sleeping device or a backgrounded tab.
-        while (!reviewing() && time >= quiz.nextAt) advance(quiz.nextAt);
-        if (time >= quiz.deadline) { submit(); return; }
+        // Use the elapsed deadlines when a sleeping device or background tab wakes up.
+        while (time >= quiz.nextAt) {
+            if (quiz.position === quiz.questions.length - 1) { submit(); return; }
+            advance(quiz.nextAt);
+        }
         if (before !== quiz.position) showQuestion();
         else paintTime();
     }

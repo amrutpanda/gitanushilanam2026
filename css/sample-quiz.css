@@ -75,10 +75,6 @@ html:has(.practice[open]) { overflow: hidden; }
 #practiceNotice:empty { display: none; }
 #practiceConfirm { flex-wrap: wrap; padding-bottom: 12px; }
 #practiceConfirm strong { margin-right: auto; font-size: 15px; }
-#practiceMap { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
-#practiceMap button { width: 36px; height: 36px; cursor: pointer; color: var(--ink); font-size: 14px; background: white; border: 1px solid #cdc8d9; border-radius: 9px; }
-#practiceMap .answered { background: #e7f3ee; color: #1c5f4b; border-color: #a1c5b8; }
-#practiceMap button[aria-current] { background: var(--indigo); color: white; border-color: var(--indigo); }
 .practice-result { text-align: center; }
 .practice-result .practice-score { margin: 16px 0; color: var(--indigo); font: 800 64px/1.15 Manrope,sans-serif; }
 .practice-score span { font-size: 26px; color: var(--ink-soft); }
