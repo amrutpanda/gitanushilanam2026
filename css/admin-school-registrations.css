@@ -1,0 +1,65 @@
+#schoolRegistrations .panel-heading { flex-wrap: wrap; }
+#schoolTitle, #schoolEditTitle { margin: 0; font-size: 22px; letter-spacing: -.025em; }
+#schoolRegistrations .eyebrow { margin: 0 0 6px; }
+.school-stats { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 23px 20px; gap: 12px; }
+.school-stats div { padding: 15px 18px; border: 1px solid var(--border); border-radius: 12px; }
+.school-stats dt { font-size: 12px; font-weight: 650; color: var(--text-soft); }
+.school-stats dd { margin: 4px 0 0; font-size: 26px; font-weight: 750; font-variant-numeric: tabular-nums; }
+#schoolIssuedCount { color: var(--success); }
+#schoolHoldCount, #schoolReviewReason { color: #92570b; }
+#schoolFilters, #schoolEditForm { display: grid; align-items: end; gap: 14px; }
+#schoolFilters { padding: 18px 23px; grid-template-columns: repeat(6, minmax(0,1fr)); background: var(--surface-soft); border-block: 1px solid var(--border); }
+#schoolFilters label { grid-column: span 2; }
+#schoolRegistrations label { display: grid; gap: 6px; min-width: 0; font-size: 12px; font-weight: 700; color: #344054; }
+#schoolRegistrations :is(input, select) { width: 100%; min-width: 0; height: 42px; background: white; border: 1px solid #ccd4df; border-radius: 9px; padding: 0 10px; font-size: 14px; font-weight: 400; color: var(--text); text-overflow: ellipsis; }
+#schoolRegistrations :is(input, select, button):focus-visible { outline: 3px solid #9ab3ff; outline-offset: 1px; }
+.school-actions { display: flex; flex-wrap: wrap; gap: 9px; justify-content: end; }
+#schoolFilters .school-actions { grid-column: 1 / -1; }
+.school-results { padding: 16px 23px; display: flex; gap: 10px; flex-wrap: wrap; justify-content: space-between; font-size: 12px; color: var(--text-soft); }
+.school-results strong { color: var(--text); }
+#schoolNotice { margin: 0 23px 14px; }
+#schoolRegistrations .registration-table { min-width: 1040px; font-size: 13px; }
+#schoolRows td { overflow-wrap: anywhere; white-space: normal; max-width: 265px; padding: 14px 12px; }
+#schoolRows td:first-child { width: 17%; font-weight: 650; }
+#schoolRows td:nth-child(2) { width: 20%; }
+#schoolRows td:nth-child(3) { width: 18%; }
+#schoolRows small { display: block; font-weight: 450; color: var(--text-soft); margin-top: 5px; font-size: 12px; }
+#schoolRows button { font-size: 12px; }
+.school-pill { display: inline-block; font-size: 11px; font-weight: 750; border-radius: 20px; padding: 5px 10px; white-space: nowrap; }
+.school-issued { color: #056546; background: #e4f7ee; }
+.school-held { color: #884b09; background: #fff2cd; }
+#schoolEditor { width: min(550px, 94vw); max-height: 90vh; color: var(--text); border: 0; padding: 24px; border-radius: 16px; box-shadow: var(--shadow); }
+#schoolEditor::backdrop { background: rgba(15, 26, 47, .54); }
+#schoolEditForm { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.school-wide { grid-column: 1 / -1; }
+#schoolEditForm p:not(.eyebrow) { margin: 6px 0 0; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-line; }
+#schoolEditError { color: var(--danger); }
+@media (min-width: 1100px) {
+    #schoolFilters { grid-template-columns: repeat(9, minmax(0,1fr)); }
+    #schoolFilters label:nth-child(-n+3), #schoolFilters .school-actions { grid-column: span 3; }
+}
+@media (max-width: 820px) {
+    .school-stats { grid-template-columns: repeat(2, 1fr); }
+    #schoolFilters label { grid-column: span 3; }
+    #schoolRegistrations .registration-table { display: block; min-width: 0; }
+    #schoolRegistrations thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    #schoolRows { display: block; }
+    #schoolRows tr { display: grid; grid-template-columns: 1fr 1fr; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+    #schoolRows tr td:nth-child(n) { display: block; width: auto; max-width: none; min-width: 0; padding: 7px; border: 0; }
+    #schoolRows tr td:nth-child(-n+3), #schoolRows tr td:nth-child(6), #schoolRows tr td[colspan] { grid-column: 1 / -1; }
+    #schoolRows td[data-label]::before { display: block; content: attr(data-label); color: var(--text-soft); font-weight: 600; font-size: 11px; margin-bottom: 3px; }
+}
+@media (max-width: 560px) {
+    #schoolFilters label { grid-column: 1 / -1; }
+    #schoolFilters, .school-results, #schoolRegistrations .pagination, #schoolRegistrations .panel-heading { padding-inline: 15px; }
+    .school-stats { margin-inline: 15px; }
+    .school-stats div { padding: 12px; }
+    #schoolEditor { padding: 16px; }
+    #schoolRegistrations .pagination { flex-wrap: wrap; gap: 8px; }
+}
+/* With the stacked mobile account header, keep only the section links sticky. */
+@media (max-width: 720px) {
+    .admin-header { position: relative; }
+    .admin-section-nav { top: 0; }
+    #schoolRegistrations { scroll-margin-top: 58px; }
+}

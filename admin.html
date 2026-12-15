@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="css/admin.css?v=20261103-trend">
     <link rel="stylesheet" href="css/admin-submissions.css?v=20261127sub1">
     <link rel="stylesheet" href="css/admin-email-campaigns.css?v=20261129-1">
+    <link rel="stylesheet" href="css/admin-school-registrations.css?v=20261215-1">
 </head>
 <body class="admin-dashboard-page">
 
@@ -40,6 +41,7 @@
     <nav class="admin-section-nav" aria-label="Admin sections">
         <a href="#dashboard">Dashboard</a>
         <a href="#registrations">Registrations</a>
+        <a href="#schoolRegistrations" data-super-admin-only hidden>School Registrations</a>
         <a href="#submissions">Submissions</a>
         <a href="#emailParticipants" data-super-admin-only hidden>Email Participants</a>
         <a href="#dataReview" data-super-admin-only hidden>Data Review</a>
@@ -363,6 +365,97 @@
                     Next
                 </button>
             </div>
+        </section>
+
+        <section id="schoolRegistrations" class="super-admin-section data-panel" data-super-admin-only hidden aria-labelledby="schoolTitle">
+            <div class="panel-heading">
+                <div>
+                    <p class="eyebrow">Bhagavad Gita Quiz</p>
+                    <h2 id="schoolTitle">School registrations</h2>
+                    <p class="panel-description">Students imported from school workbooks. These counts are separate from participant registrations.</p>
+                </div>
+                <button type="button" class="secondary-button" id="schoolDownload" disabled>Download Excel</button>
+            </div>
+            <dl class="school-stats">
+                <div><dt>Schools</dt><dd id="schoolCount">—</dd></div>
+                <div><dt>Students</dt><dd id="schoolStudentCount">—</dd></div>
+                <div><dt>Login IDs issued</dt><dd id="schoolIssuedCount">—</dd></div>
+                <div><dt>On hold</dt><dd id="schoolHoldCount">—</dd></div>
+            </dl>
+            <form id="schoolFilters" autocomplete="off">
+                <label>School
+                    <select name="school_id" id="schoolSelector"><option value="">All schools</option></select>
+                </label>
+                <label>Student name or registration number
+                    <input type="search" name="name" placeholder="Search students" maxlength="100">
+                </label>
+                <label>Registration email
+                    <input type="search" name="email" placeholder="Full or partial email" maxlength="254" inputmode="email">
+                </label>
+                <label>State
+                    <select name="state" id="schoolState"><option value="">All states</option></select>
+                </label>
+                <label>Participant group
+                    <select name="group" id="schoolGroup">
+                        <option value="">All groups</option><option value="sub_junior">Sub-Junior</option>
+                        <option value="junior">Junior</option><option value="senior">Senior</option>
+                        <option value="youth_adult">Youth / Adult</option>
+                    </select>
+                </label>
+                <label>Login status
+                    <select name="status"><option value="">All statuses</option><option value="issued">Issued</option><option value="held">On hold</option></select>
+                </label>
+                <div class="school-actions">
+                    <button type="submit" class="primary-button">Apply filters</button>
+                    <button type="button" class="secondary-button" id="schoolClear">Clear</button>
+                </div>
+            </form>
+            <div class="school-results">
+                <strong id="schoolResultCount" aria-live="polite"></strong>
+                <span>Excel includes all matching rows. Private Login IDs are excluded.</span>
+            </div>
+            <p id="schoolNotice" class="dashboard-status" role="status"></p>
+            <div class="table-wrap">
+                <table class="registration-table" aria-label="School students">
+                    <thead><tr>
+                        <th scope="col">Student</th><th scope="col">School</th><th scope="col">Registration email</th>
+                        <th scope="col">Group</th><th scope="col">Age / gender</th><th scope="col">Phone / WhatsApp</th>
+                        <th scope="col">Login ID</th><th scope="col">Details</th>
+                    </tr></thead>
+                    <tbody id="schoolRows"></tbody>
+                </table>
+            </div>
+            <div class="pagination">
+                <button type="button" id="schoolPrevious" class="secondary-button compact-button" disabled>Previous</button>
+                <span id="schoolPage"></span>
+                <button type="button" id="schoolNext" class="secondary-button compact-button" disabled>Next</button>
+            </div>
+            <dialog id="schoolEditor" aria-labelledby="schoolEditTitle">
+                <form id="schoolEditForm" autocomplete="off">
+                    <div class="school-wide">
+                        <p class="eyebrow" id="schoolEditNumber"></p>
+                        <h3 id="schoolEditTitle">Student details</h3>
+                        <p id="schoolEditInfo"></p>
+                        <p id="schoolReviewReason"></p>
+                    </div>
+                    <label class="school-wide">Student name<input name="name" required maxlength="100"></label>
+                    <label>Participant group<select name="participant_group" required></select></label>
+                    <label>Age<input name="age" type="number" min="3" max="120"></label>
+                    <label class="school-wide">Gender<select name="gender">
+                        <option value="">Unspecified</option><option value="male">Male</option>
+                        <option value="female">Female</option><option value="other">Other</option>
+                        <option value="prefer_not_to_say">Prefer not to say</option>
+                    </select></label>
+                    <label>Phone<input name="phone" type="tel" maxlength="50"></label>
+                    <label>WhatsApp<input name="whatsapp" type="tel" maxlength="50"></label>
+                    <p class="school-wide">Corrections are recorded in the school database. Login details and the original workbook stay unchanged.</p>
+                    <p id="schoolEditError" class="school-wide" role="alert" hidden></p>
+                    <div class="school-actions school-wide">
+                        <button type="button" id="schoolCancel" class="secondary-button">Cancel</button>
+                        <button type="submit" id="schoolSave" class="primary-button">Save changes</button>
+                    </div>
+                </form>
+            </dialog>
         </section>
 
         <!-- =====================================================
@@ -821,5 +914,6 @@ Gitanushilanam Team</textarea>
     <script src="js/admin.js?v=20261129-campaigns1"></script>
     <script src="js/admin-email-campaigns.js?v=20261201-dates2"></script>
     <script src="js/admin-submissions.js?v=20261201-1"></script>
+    <script src="js/admin-school-registrations.js?v=20261215-1"></script>
 </body>
 </html>
