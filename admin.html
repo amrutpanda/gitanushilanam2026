@@ -510,11 +510,13 @@
                     <div class="campaign-fields">
                         <div class="field"><label for="emailAudience">Send to</label><select id="emailAudience">
                             <option value="selected">Selected participants</option><option value="all">All registered participants</option>
+                            <option value="jnv">JNV / Navodaya participants</option>
+                            <option value="non_jnv">Other participants (no JNV / Navodaya match)</option>
                             <option value="bhagavad_gita_quiz">Bhagavad Gita Quiz participants</option>
                             <option value="shloka_recitation">Shloka Recitation participants</option>
                             <option value="animated_bg_video">Gita Reel Making participants</option>
                             <option value="treasure_hunt">Treasure Hunt participants</option>
-                        </select></div>
+                        </select><small id="schoolAudienceHelp" hidden></small></div>
                         <div class="field"><label for="emailTemplate">Message template</label><select id="emailTemplate">
                             <option value="general">General announcement</option><option value="quiz">Quiz update</option>
                             <option value="shloka">Shloka submission reminder</option><option value="reel">Gita Reel submission reminder</option>
@@ -912,7 +914,7 @@ Gitanushilanam Team</textarea>
     </div>
 
     <script src="js/admin.js?v=20261129-campaigns1"></script>
-    <script src="js/admin-email-campaigns.js?v=20261201-dates2"></script>
+    <script src="js/admin-email-campaigns.js?v=20261216-jnv"></script>
     <script src="js/admin-submissions.js?v=20261201-1"></script>
     <script src="js/admin-school-registrations.js?v=20261215-1"></script>
 </body>

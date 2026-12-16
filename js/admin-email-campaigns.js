@@ -6,6 +6,7 @@
     let draftId = null, requestId = null, signature = '', busy = false, timer = null;
     let detailId = null, detailPage = 1, detailPages = 1;
     const labels = {selected:'Selected participants', all:'All participants', bhagavad_gita_quiz:'Bhagavad Gita Quiz',
+        jnv:'JNV / Navodaya', non_jnv:'Other participants (no JNV / Navodaya match)',
         shloka_recitation:'Shloka Recitation', animated_bg_video:'Gita Reel Making', treasure_hunt:'Treasure Hunt'};
     const presets = {
         general:['Gitanushilanam 2026 Announcement','We have an update regarding your Gitanushilanam 2026 registration.\n\n[Write your announcement here.]\n\nYour registered competitions:\n{{competitions}}\n\nYour WhatsApp groups:\n{{whatsapp_links}}'],
@@ -16,6 +17,11 @@
     };
     function payload() { return {audience:audience.value,registration_ids:[...selectedRegistrationIds].sort((a,b)=>a-b),subject:emailSubject.value.trim(),message:emailMessage.value.trim()}; }
     function controls() {
+        const help = byId('schoolAudienceHelp');
+        help.hidden = !['jnv','non_jnv'].includes(audience.value);
+        help.textContent = audience.value === 'jnv'
+            ? 'Online registrations with a JNV, Navodaya or NVS school name. Excel imports are excluded.'
+            : 'Online registrations without a matching school name, including blank names. Excel imports are excluded.';
         const current = JSON.stringify(payload());
         if (current !== signature) { signature=current; draftId=null; requestId=null; previewPanel.hidden=true; }
         sendEmailButton.disabled = !isSuperAdmin || busy || (audience.value==='selected' && !selectedRegistrationIds.size);
