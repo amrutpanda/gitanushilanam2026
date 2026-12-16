@@ -27,13 +27,17 @@ window.createSampleQuiz = function createSampleQuiz(post, onFinish, getName) {
     function forget(id) {
         try { sessionStorage.removeItem(prefix + id); } catch {}
     }
+    function validAnswer(a, i) {
+        const q = quiz.questions[i];
+        if (q.tiles) return a === 0 || window.quizTiles.valid(a, q.tiles.length);
+        return Number.isInteger(a) && a >= 0 && a <= 15 && (q.multiple || !(a & (a-1)));
+    }
     function restore() {
         try {
             const draft = JSON.parse(sessionStorage.getItem(prefix + quiz.id));
             if (!draft || draft.deadline !== quiz.deadline || !Array.isArray(draft.answers) ||
                 draft.answers.length !== quiz.questions.length ||
-                !draft.answers.every((a,i) => Number.isInteger(a) && a >= 0 && a <= 15 &&
-                    (quiz.questions[i].multiple || !(a & (a-1)))) ||
+                !draft.answers.every(validAnswer) ||
                 !Number.isInteger(draft.position) || draft.position < 0 || draft.position >= quiz.questions.length ||
                 !Number.isSafeInteger(draft.nextAt) || draft.nextAt > quiz.deadline ||
                 draft.nextAt > now() + quiz.step + 1000) return;
@@ -69,6 +73,7 @@ window.createSampleQuiz = function createSampleQuiz(post, onFinish, getName) {
                     <li><strong>No review.</strong> Once you leave a question, you cannot return to it.</li>
                     <li>The 15-minute timer starts when you press <strong>Start quiz</strong>. Pressing <strong>Next</strong> never deducts extra time.</li>
                     <li>For multiple answers, select all correct options. A fully correct answer earns one point. There is no negative marking.</li>
+                    <li>On <strong>Q10</strong>, put the tiles in order. On <strong>Q12</strong>, match words with meanings and leave unmatched items unused. Drag a tile or tap it and then its destination. <strong>Reset</strong> clears only the current arrangement.</li>
                     <li>You can <strong>Submit</strong> early. Answers are submitted automatically when time runs out on question 15 or the overall timer reaches zero, whichever comes first.</li>
                 </ul>
                 <p class="practice-privacy">Keep this tab open and stay connected. Answers are sent only on submission. Your score appears once. Only your attempt count is saved.</p>`
@@ -87,6 +92,7 @@ window.createSampleQuiz = function createSampleQuiz(post, onFinish, getName) {
                     <li><strong>समीक्षा का समय नहीं मिलेगा।</strong> आगे बढ़ने के बाद आप पिछले प्रश्न पर वापस नहीं जा सकते।</li>
                     <li><strong>शुरू करें</strong> दबाते ही 15 मिनट की गिनती शुरू होगी। <strong lang="en">Next</strong> दबाने पर कुल समय से अतिरिक्त समय नहीं कटेगा।</li>
                     <li>एक से अधिक सही उत्तर हों तो सभी सही विकल्प चुनें। पूरी तरह सही उत्तर पर एक अंक मिलेगा। गलत उत्तर पर अंक नहीं कटेंगे।</li>
+                    <li><strong>प्रश्न 10</strong> में टाइलों को सही क्रम में लगाएँ। <strong>प्रश्न 12</strong> में शब्दों को उनके अर्थों से मिलाएँ। जिनका मिलान न हो उन्हें छोड़ दें। टाइल खींचकर रखें या पहले टाइल पर और फिर सही जगह पर टैप करें। <strong>फिर से करें</strong> से केवल इस प्रश्न की टाइलें हटेंगी।</li>
                     <li>आप कभी भी <strong lang="en">Submit</strong> दबा सकते हैं। प्रश्न 15 का समय या कुल समय, जो भी पहले समाप्त होगा, उसी समय उत्तर अपने आप जमा हो जाएँगे।</li>
                 </ul>
                 <p class="practice-privacy">यह टैब खुला रखें और इंटरनेट से जुड़े रहें। उत्तर जमा करते समय ही भेजे जाते हैं। अंक एक बार दिखेंगे। केवल प्रयासों की संख्या दर्ज होगी।</p>`
@@ -172,7 +178,13 @@ window.createSampleQuiz = function createSampleQuiz(post, onFinish, getName) {
         const medium = get('practiceMedium'), wasDisabled = medium.disabled;
         get('practiceStart').disabled = get('practiceClose').disabled = medium.disabled = true;
         try {
-            const data = await api('start', { id: issueId, language, previous });
+            // A draft from the earlier multiple-choice page must still resume intact.
+            let legacyDraft = false;
+            try {
+                const draft = JSON.parse(sessionStorage.getItem(prefix + issueId));
+                legacyDraft = [9,11].some(i => typeof draft?.answers?.[i] === 'number' && draft.answers[i] > 0);
+            } catch {}
+            const data = await api('start', { id: issueId, language, previous, tiles: !!window.quizTiles && !legacyDraft });
             if (generation !== version) return;
             const { attempt, questions } = data;
             quiz = { ...attempt, questions, answers: Array(questions.length).fill(0), position: 0,
@@ -246,12 +258,25 @@ window.createSampleQuiz = function createSampleQuiz(post, onFinish, getName) {
         const index = quiz.position, q = quiz.questions[index];
         get('practiceStage').textContent = 'Sample Quiz · ' + (quiz.language === 'hi' ? 'Hindi' : 'English');
         get('practiceTitle').textContent = 'Question ' + (index + 1) + ' of ' + quiz.questions.length;
-        get('practiceKind').textContent = q.multiple ? 'Multiple answers · Select all that apply' : 'Select one answer';
+        const kind = get('practiceKind');
+        kind.lang = q.tiles ? quiz.language : 'en';
+        kind.textContent = q.tiles ? window.quizTiles.label(quiz.language, q.kind)
+            : q.multiple ? 'Multiple answers · Select all that apply' : 'Select one answer';
         const title = get('practiceQuestion'), group = get('practiceOptions');
         title.lang = group.lang = quiz.language;
         title.textContent = q.text;
         group.replaceChildren();
-        q.options.forEach((option, i) => {
+        if (q.tiles) {
+            const attempt = quiz;
+            window.quizTiles.mount(group, q, quiz.language, quiz.answers[index], answer => {
+                if (quiz !== attempt || quiz.locked || quiz.position !== index || get('practiceScroll').inert) return false;
+                if (now() >= quiz.nextAt) { tick(); return false; }
+                quiz.answers[index] = answer;
+                updateCount();
+                remember();
+                return true;
+            });
+        } else q.options.forEach((option, i) => {
             const label = document.createElement('label'), input = document.createElement('input');
             input.type = q.multiple ? 'checkbox' : 'radio';
             input.name = 'practice-choice';

@@ -121,3 +121,114 @@ html:has(.practice[open]) { overflow: hidden; }
     [data-sample-quiz] .guide-main { padding-top: 112px; }
     [data-sample-quiz] .guide-hero { padding-block: 30px; }
 }
+
+/* Ordering and matching share one board. Keep the timers and action bar visible. */
+.practice-exam:has(.tile-board) { height: min(820px, 96dvh); max-height: 94dvh; }
+.practice-scroll:has(.tile-board) { padding-block: 18px; }
+.practice-scroll:has(.tile-board) #practiceQuestion { margin: 0 0 5px; line-height: 1.32; font-size: 21px; }
+.practice-scroll:has(.tile-board) .practice-kind { margin-bottom: 8px; }
+.tile-board { min-width: 0; --tile-gap: 20px; --tile-h: 46px; }
+.tile-board:lang(hi), .practice-kind:lang(hi) { font-family: "Noto Sans Devanagari", Mangal, system-ui, sans-serif; }
+.tile-board .tile-help { margin: 0; font-size: 15px; line-height: 1.45; color: var(--ink-soft); }
+.tile-heads, .tile-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--tile-gap); row-gap: 7px;
+}
+.tile-heads {
+    align-items: center; margin: 10px 0 7px; color: var(--indigo);
+    font-weight: 750; font-size: 14px;
+}
+.tile-heads > div { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
+.tile-board button { cursor: pointer; color: var(--indigo); background: none; border: 0; padding: 0; line-height: 1.3; }
+.tile-board .tile-reset {
+    display: inline-flex; align-items: center; gap: 5px; color: var(--violet-deep);
+    font-size: 13px; font-weight: 700; min-height: 32px; padding: 4px 7px;
+    border-radius: 8px; border: 1px solid #ded7eb; background: #faf8fd;
+}
+.tile-reset::before { content: '↺'; font: 20px/1 system-ui; }
+.tile-grid { user-select: none; -webkit-user-select: none; }
+.tile-grid .tile-option, .tile-slot, .tile-used, .tile-ghost {
+    min-width: 0; display: flex; align-items: center; gap: 10px;
+    border-radius: 11px; overflow-wrap: anywhere; min-height: var(--tile-h);
+}
+.tile-box { display: flex; position: relative; min-width: 0; }
+.tile-grid .tile-slot {
+    width: 100%; padding: 6px 10px; background: #fbf9f4;
+    border: 1.5px dashed #cbbfa5; font-size: 15px; text-align: left;
+}
+.tile-number {
+    display: grid; flex: none; place-items: center; width: 27px; height: 27px;
+    background: #f6ead1; color: #80500e; font: 750 14px/1 Manrope, sans-serif; border-radius: 50%;
+}
+.tile-placeholder { margin-left: auto; margin-right: 4px; color: #89795c; font-size: 19px; }
+.tile-option, .tile-slot[data-tile] { touch-action: none; -webkit-touch-callout: none; }
+.tile-grid .tile-option, .tile-ghost {
+    text-align: left; border: 1px solid #d7d3e5; box-shadow: 0 2px 2px #423b6010;
+    padding: 7px 13px; background: white; color: var(--indigo); font-size: 15px; font-weight: 600; cursor: grab;
+}
+.tile-grip {
+    flex: 0 0 10px; height: 16px; color: #9285bb;
+    background: radial-gradient(circle, currentColor 1.4px, transparent 1.6px) 0 0 / 5px 5px;
+}
+.tile-grid .is-filled .tile-slot {
+    background: #f0eefb; border: 1px solid #bbb0de; font-weight: 650;
+    padding-right: 35px; cursor: grab;
+}
+.is-filled .tile-number { background: var(--indigo); color: white; }
+.is-filled .tile-grip { display: none; }
+.tile-grid .tile-remove {
+    position: absolute; right: 0; top: 50%; transform: translateY(-50%);
+    width: 34px; height: 38px; color: var(--violet-deep); font-size: 21px; border-radius: 10px;
+}
+.tile-used { justify-content: center; font-size: 13px; font-weight: 600; color: #746e80; background: #eeeaf24f; }
+.tile-grid button > span { pointer-events: none; }
+.tile-grid .tile-box.tile-over .tile-slot, .tile-grid [data-tile][aria-pressed="true"] {
+    border: 2px solid var(--violet); background: #eae4fb; box-shadow: 0 0 0 2px #6957aa1f;
+}
+.has-choice .tile-slot:not([aria-pressed="true"]) { border-color: var(--violet); background: #fbf9ff; cursor: pointer; }
+.tile-match { --tile-h: 90px; }
+.tile-match .tile-slot { flex-direction: column; justify-content: center; align-items: stretch; gap: 4px; padding: 9px 13px; }
+.tile-match .tile-term { color: var(--indigo); font-size: 17px; font-weight: 750; }
+.tile-match .tile-placeholder { margin: 0; font-size: 13px; color: #766b57; }
+.tile-match .tile-text { font-size: 14px; line-height: 1.4; font-weight: 500; }
+.tile-match .tile-option:lang(hi) .tile-text { font-size: 15px; }
+.tile-moving { opacity: .45; }
+.tile-ghost {
+    position: fixed; z-index: 5; transform: translate(-50%,-55%) rotate(-2deg); box-shadow: 0 10px 25px #29224836;
+    border-color: var(--violet); pointer-events: none; line-height: 1.35; max-width: 60vw;
+}
+.tile-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (hover:hover) {
+    .tile-board button:hover { border-color: var(--violet); background: #f5f1fc; }
+    .tile-grid .tile-remove:hover { background: #e3def4; }
+}
+@media (max-height: 805px), (max-width:600px) {
+    .practice-exam:has(.tile-board) header { padding-block: 10px; }
+    .practice-exam:has(.tile-board) footer { padding-block: 9px; }
+    .practice-scroll:has(.tile-board) { padding-block: 12px; }
+    .tile-board { --tile-h: 40px; }
+    .tile-match { --tile-h: 78px; }
+    .tile-grid { row-gap: 5px; }
+    .tile-heads { margin: 4px 0 6px; }
+}
+@media (max-width:600px) {
+    .practice-exam:has(.tile-board) { height: 100dvh; max-height: 100dvh; }
+    .practice-scroll:has(.tile-board) { padding-inline: 12px; }
+    .practice-scroll:has(.tile-board) #practiceQuestion { font-size: 17px; }
+    .practice-scroll:has(.tile-board) .practice-kind { font-size: 12px; margin-bottom: 6px; padding: 3px 7px; }
+    .tile-board { --tile-gap: 9px; --tile-h: 44px; }
+    .tile-match { --tile-h: 76px; }
+    .tile-board .tile-help { font-size: 13px; }
+    .tile-heads, .tile-board .tile-reset { font-size: 12px; }
+    .tile-board .tile-reset { padding-inline: 5px; gap: 2px; }
+    .tile-reset::before { font-size: 16px; }
+    .tile-grid .tile-slot, .tile-grid .tile-option { padding: 5px 6px; gap: 5px; font-size: 14px; }
+    .tile-grid .is-filled .tile-slot { padding-right: 25px; }
+    .tile-grid .tile-remove { width: 25px; height: 36px; font-size: 18px; }
+    .tile-number { width: 21px; height: 21px; font-size: 12px; }
+    .tile-match .tile-term { font-size: 15px; }
+    .tile-match .tile-text, .tile-match .tile-option:lang(hi) .tile-text { font-size: 13px; line-height: 1.32; }
+    .tile-match .tile-slot { padding-left: 8px; }
+    .tile-grid .tile-grip { flex-basis: 8px; background-size: 4px 5px; }
+    .tile-ghost { padding: 6px 8px; font-size: 13px; }
+}
