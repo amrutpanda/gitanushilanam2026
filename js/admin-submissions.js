@@ -14,9 +14,7 @@
         try { url = new URL(value); } catch { return invalid(); }
         if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.port) return invalid();
         const host = url.hostname;
-        if (competition === 'shloka_recitation') {
-            if (url.protocol !== 'https:' || host !== 'drive.google.com' || !/^\/file\/d\/[A-Za-z0-9_-]{10,200}\/view$/u.test(url.pathname)) return invalid();
-        } else if (competition === 'animated_bg_video') {
+        if (competition === 'shloka_recitation' || competition === 'animated_bg_video') {
             if (host === 'drive.google.com' || host === 'www.drive.google.com') {
                 const file = url.pathname.match(/^\/file\/(?:u\/\d+\/)?d\/([A-Za-z0-9_-]{1,200})(?:\/(?:view|preview|edit))?\/?$/u);
                 const id = file?.[1] || (/^\/(?:u\/\d+\/)?(?:open|uc)\/?$/u.test(url.pathname) ? url.searchParams.get('id') : null);
