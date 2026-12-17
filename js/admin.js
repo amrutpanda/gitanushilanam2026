@@ -6,6 +6,8 @@ const ADMIN_API_BASE_URL =
 const ADMIN_SESSION_STORAGE_KEY = "gitanushilanam_admin_session";
 const PAGE_SIZE = 30;
 const MAX_EMAIL_RECIPIENTS = 100;
+const adminReadCache = window.createAdminReadCache();
+let registrationLoadSequence = 0;
 
 const LOCATION_DATA_MODULE_URL =
     "https://cdn.jsdelivr.net/npm/@countrystatecity/countries-browser@1.0.4/+esm";
@@ -162,6 +164,7 @@ let editSelectedStateCode = "";
 ========================================================= */
 
 function goToLogin() {
+    clearDashboardSnapshots();
     sessionStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
     window.location.replace("admin-login.html");
 }
@@ -184,28 +187,33 @@ function showEmailStatus(message, state = "") {
     emailFormStatus.classList.toggle("is-success", state === "success");
 }
 
+function clearDashboardSnapshots() {
+    adminReadCache.clear();
+    registrationLoadSequence++;
+}
+
+function showFetchedAt(id, response) {
+    const target = document.getElementById(id), timestamp = Number(response.headers.get('X-Admin-Fetched-At'));
+    if (target && timestamp) target.textContent = 'Data fetched: ' + new Date(timestamp).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) + ' IST. Refresh for the latest records.';
+}
+
 async function adminFetch(path, options = {}) {
     const sessionToken = sessionStorage.getItem(ADMIN_SESSION_STORAGE_KEY);
-
-    if (!sessionToken) {
-        goToLogin();
-        throw new Error("No active admin session.");
-    }
-
-    const response = await fetch(`${ADMIN_API_BASE_URL}${path}`, {
-        ...options,
-        headers: {
-            ...(options.headers || {}),
-            "Authorization": `Bearer ${sessionToken}`
-        }
-    });
-
-    if (response.status === 401) {
-        goToLogin();
-        throw new Error("Admin session expired.");
-    }
-
-    return response;
+    if (!sessionToken) { goToLogin(); throw new Error('No active admin session.'); }
+    const method = (options.method || 'GET').toUpperCase(), writing = !['GET', 'HEAD'].includes(method);
+    const send = async () => {
+        const response = await fetch(`${ADMIN_API_BASE_URL}${path}`, {
+            ...options, headers: { ...(options.headers || {}), Authorization: `Bearer ${sessionToken}` }
+        });
+        if (sessionStorage.getItem(ADMIN_SESSION_STORAGE_KEY) !== sessionToken) throw new Error('Admin session changed.');
+        if (response.status === 401) { goToLogin(); throw new Error('Admin session expired.'); }
+        if (response.status === 403) clearDashboardSnapshots();
+        return response;
+    };
+    if (method === 'GET' && adminReadCache.accepts(path)) return adminReadCache.read(path, send, sessionToken);
+    if (writing) clearDashboardSnapshots();
+    try { return await send(); }
+    finally { if (writing) clearDashboardSnapshots(); }
 }
 
 async function loadSession() {
@@ -242,6 +250,10 @@ async function loadSession() {
 
     document.querySelectorAll("[data-super-admin-only]").forEach(element => {
         element.hidden = !isSuperAdmin;
+    });
+
+    document.querySelectorAll("[data-regular-admin-only]").forEach(element => {
+        element.hidden = isSuperAdmin;
     });
 
     registrationPanelDescription.textContent = isSuperAdmin
@@ -551,6 +563,7 @@ async function loadSummary() {
         throw new Error(result.message || "Unable to load registration summary.");
     }
 
+    showFetchedAt("summaryFetchedAt", response);
     summaryElements.total.textContent = Number(result.summary.total).toLocaleString();
     summaryElements.quiz.textContent = Number(result.summary.quiz).toLocaleString();
     summaryElements.shloka.textContent = Number(result.summary.shloka_recitation).toLocaleString();
@@ -884,6 +897,7 @@ function buildRegistrationQuery(page) {
 }
 
 async function loadRegistrations(page = 1) {
+    const request = ++registrationLoadSequence;
     showDashboardStatus("Loading registrations...");
     const requestedSearch = searchFilter.value.trim();
 
@@ -892,11 +906,13 @@ async function loadRegistrations(page = 1) {
             `/admin/api/registrations?${buildRegistrationQuery(page)}`
         );
         const result = await response.json();
+        if (request !== registrationLoadSequence) return;
 
         if (!response.ok || !result.success) {
             throw new Error(result.message || "Unable to load registrations.");
         }
 
+        showFetchedAt("registrationsFetchedAt", response);
         currentPage = result.page;
         totalPages = result.total_pages;
         currentTotal = result.total;
@@ -918,6 +934,7 @@ async function loadRegistrations(page = 1) {
         nextPageButton.disabled = currentPage >= totalPages || totalPages === 0;
         showDashboardStatus("");
     } catch (error) {
+        if (request !== registrationLoadSequence) return;
         console.error("Registration loading error:", error);
         showDashboardStatus(
             error instanceof Error ? error.message : "Unable to load registrations.",
@@ -1955,12 +1972,26 @@ if (refreshAuditButton) {
     });
 }
 
+document.getElementById('refreshDashboardButton').addEventListener('click', async function () {
+    this.disabled = true;
+    clearDashboardSnapshots();
+    try { await Promise.all([loadSummary(), loadFilterOptions(), loadRegistrations(currentPage)]); }
+    catch (error) { showDashboardStatus(error.message, true); }
+    finally { this.disabled = false; }
+});
+window.addEventListener('pagehide', () => {
+    clearDashboardSnapshots();
+    registrationCache.clear(); selectedRegistrationIds.clear();
+    registrationsBody.replaceChildren();
+});
+
 /* =========================================================
    LOGOUT
 ========================================================= */
 
 logoutButton.addEventListener("click", async function () {
     logoutButton.disabled = true;
+    clearDashboardSnapshots();
 
     try {
         await adminFetch("/api/admin/logout", {

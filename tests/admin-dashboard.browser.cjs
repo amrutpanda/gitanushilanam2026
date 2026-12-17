@@ -1,0 +1,94 @@
+// Mock API only: this check never connects to a real database or sends emails.
+const { chromium } = require(process.env.EXAM_PLAYWRIGHT_MODULE || 'playwright-core');
+const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
+const site = process.env.ADMIN_WEBSITE_DIR || path.resolve(__dirname, '..');
+const staged = process.env.ADMIN_STAGED_DIR || site;
+(async () => {
+    const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox'] });
+    try {
+        for (const role of ['super_admin', 'admin']) {
+            const context = await browser.newContext(), page = await context.newPage(), calls = [], errors = [];
+            page.on('pageerror', error => errors.push(error.message));
+            await page.clock.install();
+            await page.addInitScript(() => { if (window.top === window && location.origin === 'http://127.0.0.1:5500') sessionStorage.setItem('gitanushilanam_admin_session', 'mock-admin-session'); });
+            let version = 1;
+            await page.route('**/*', async route => {
+                const request = route.request(), url = new URL(request.url());
+                if (url.origin === 'http://127.0.0.1:8787') {
+                    const headers = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': 'http://127.0.0.1:5500', 'Access-Control-Allow-Headers': 'Authorization,Content-Type', 'Access-Control-Allow-Methods': 'GET,POST,PATCH,DELETE,OPTIONS' };
+                    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+                    calls.push({ path: url.pathname, method: request.method(), query: url.search });
+                    let data = { success: true };
+                    if (url.pathname === '/api/admin/session') data.admin = { role, name: 'Fixture Admin', email: 'fixture@example.test' };
+                    else if (url.pathname === '/admin/api/summary') data = { ...data, summary: { total: 60, quiz: 60, shloka_recitation: 2, animated_bg_video: 1, treasure_hunt: 0 }, participant_groups: {}, review: {}, daily_registrations: [], participants_by_state: [] };
+                    else if (url.pathname === '/admin/api/filter-options') data = { ...data, countries: ['India'], states: ['Odisha'] };
+                    else if (url.pathname === '/admin/api/registrations') {
+                        const number = Number(url.searchParams.get('page')) || 1;
+                        data = { ...data, page: number, total_pages: 2, total: 60, registrations: [{ id: number, name: `Participant ${number} v${version}`, email: 'fixture@example.test', phone: '0000000000', registration_type: 'individual', participant_group: 'junior', bhagavad_gita_quiz: 1 }] };
+                        if (url.searchParams.get('search') === 'Concurrent') await new Promise(resolve => setTimeout(resolve, 70));
+                    } else if (url.pathname.startsWith('/admin/api/registrations/')) version++;
+                    else if (url.pathname === '/admin/api/admins') data.admins = [];
+                    else if (url.pathname === '/admin/api/audit-log') data.entries = [];
+                    else if (url.pathname === '/admin/api/submissions') data = { ...data, page: 1, total_pages: 1, total: 0, participants: [], counts: { eligible_participants: 0, submitted_links: 0, missing_links: 0 } };
+                    return route.fulfill({ status: 200, headers, body: JSON.stringify(data) });
+                }
+                if (url.origin !== 'http://127.0.0.1:5500') return route.abort();
+                // Isolate the changed dashboard modules; school and campaign workflows have separate checks.
+                if (['/js/admin-email-campaigns.js', '/js/admin-school-registrations.js'].includes(url.pathname)) return route.fulfill({ contentType: 'application/javascript', body: '' });
+                const relative = decodeURIComponent(url.pathname).replace(/^\//, '');
+                const candidate = path.join(staged, relative), file = fs.existsSync(candidate) ? candidate : path.join(site, relative);
+                if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return route.fulfill({ status: 404, body: '' });
+                const types = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+                return route.fulfill({ path: file, contentType: types[path.extname(file)] });
+            });
+            await page.goto('http://127.0.0.1:5500/admin.html');
+            await page.getByText('Participant 1 v1', { exact: true }).waitFor();
+            assert.equal(await page.locator('#submissions').isVisible(), role === 'admin');
+            assert.equal(await page.locator('a[href="#submissions"]').isVisible(), role === 'admin');
+            assert.equal(await page.locator('a[href="admin-competitions.html"]').isVisible(), role === 'super_admin');
+            assert.equal(calls.filter(c => c.path === '/admin/api/submissions').length, role === 'admin' ? 1 : 0);
+            assert.match(await page.locator('#summaryFetchedAt').innerText(), /IST/);
+            assert.match(await page.locator('#registrationsFetchedAt').innerText(), /IST/);
+            const registrations = () => calls.filter(c => c.path === '/admin/api/registrations').length;
+            await page.click('#nextPageButton'); await page.getByText('Participant 2 v1', { exact: true }).waitFor();
+            await page.click('#previousPageButton'); await page.getByText('Participant 1 v1', { exact: true }).waitFor();
+            assert.equal(registrations(), 2, 'Returning to page one must reuse the snapshot');
+            const beforeExpiry = calls.length;
+            await page.clock.fastForward(46000);
+            assert.equal(calls.length, beforeExpiry, 'Expiry must not poll any API');
+            await page.evaluate(() => loadRegistrations(1));
+            assert.equal(registrations(), 3, 'Next read after expiry must fetch');
+            const beforeRefresh = calls.length;
+            await page.click('#refreshDashboardButton');
+            await page.waitForFunction(() => !document.getElementById('refreshDashboardButton').disabled);
+            assert.equal(calls.length, beforeRefresh + 3, 'Refresh must fetch summary, filters and current page');
+            const concurrentBefore = registrations();
+            await page.evaluate(() => Promise.all(Array.from({ length: 3 }, () => adminFetch('/admin/api/registrations?page=1&search=Concurrent').then(r => r.json()))));
+            assert.equal(registrations(), concurrentBefore + 1);
+            const authBefore = calls.filter(c => c.path === '/api/admin/session').length;
+            await page.evaluate(() => Promise.all([adminFetch('/api/admin/session'), adminFetch('/api/admin/session')]));
+            assert.equal(calls.filter(c => c.path === '/api/admin/session').length, authBefore + 2, 'Session checks must not be cached');
+            if (role === 'super_admin') {
+                const beforeWrite = registrations();
+                await page.evaluate(async () => {
+                    await adminFetch('/admin/api/registrations/1', { method: 'PATCH', body: '{}' });
+                    await loadRegistrations(1);
+                });
+                await page.getByText('Participant 1 v2', { exact: true }).waitFor();
+                assert.equal(registrations(), beforeWrite + 1, 'Writes must invalidate registration snapshots');
+                await page.evaluate(() => adminFetch('/admin/api/registrations/1', { method: 'DELETE' }));
+                await page.evaluate(() => loadRegistrations(1));
+                assert.equal(registrations(), beforeWrite + 2, 'Deletes must also invalidate snapshots');
+            }
+            const beforeLeave = registrations();
+            await page.evaluate(() => { dispatchEvent(new Event('pagehide')); });
+            await page.evaluate(() => loadRegistrations(1));
+            assert.equal(registrations(), beforeLeave + 1, 'Leaving must clear cached reads');
+            assert.equal(await page.evaluate(() => localStorage.length), 0);
+            assert.equal(await page.evaluate(() => sessionStorage.length), 1, 'Only the login token should be stored');
+            assert.deepEqual(errors, []);
+            await context.close();
+            console.log('PASS:', role, 'visibility, request reuse, expiry without polling, refresh, request coalescing, fresh authentication, invalidation and storage checks.');
+        }
+    } finally { await browser.close(); }
+})().catch(error => { console.error(error); process.exitCode = 1; });

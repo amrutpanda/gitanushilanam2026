@@ -2,7 +2,7 @@
     const $ = id => document.getElementById(id);
     const names = { bhagavad_gita_quiz: 'Quiz', shloka_recitation: 'Shloka Recitation', animated_bg_video: 'Gita Reel', treasure_hunt: 'Treasure Hunt' };
     const groups = { sub_junior: 'Subjunior', junior: 'Junior', senior: 'Senior', youth_adult: 'Youth / Adult' };
-    let page = 1, pages = 1, sequence = 0;
+    let page = 1, pages = 1, sequence = 0, started = false;
     const text = (tag, value) => { const node = document.createElement(tag); node.textContent = value; return node; };
     const time = value => value ? new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }).format(new Date(value)) + ' IST' : '—';
     function status(message, error = false) { $('submissionReviewStatus').textContent = message; $('submissionReviewStatus').classList.toggle('is-error', error); }
@@ -72,6 +72,7 @@
         }
     }
     async function load(next = 1) {
+        if (!currentAdmin || isSuperAdmin) return;
         const current = ++sequence;
         $('submissionPrevious').disabled = $('submissionNext').disabled = true; status('Loading submissions…');
         const params = new URLSearchParams({ page: String(next), search: $('submissionSearch').value.trim(), competition: $('submissionCompetitionFilter').value,
@@ -103,5 +104,12 @@
     $('clearSubmissionFilters').addEventListener('click', () => { $('submissionReviewFilters').reset(); competitionChanged(); load(); });
     $('submissionPrevious').addEventListener('click', () => load(page - 1)); $('submissionNext').addEventListener('click', () => load(page + 1));
     $('logoutButton').addEventListener('click', privateCleanup);
-    load();
+    function start() {
+        if (started || !currentAdmin || isSuperAdmin) return;
+        started = true;
+        load();
+    }
+    document.addEventListener('admin-session-ready', start);
+    window.addEventListener('pagehide', privateCleanup);
+    start();
 })();

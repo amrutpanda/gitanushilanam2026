@@ -43,7 +43,7 @@
         <a href="#registrations">Registrations</a>
         <a href="admin-competitions.html" data-super-admin-only hidden>Competition Management</a>
         <a href="#schoolRegistrations" data-super-admin-only hidden>School Registrations</a>
-        <a href="#submissions">Submissions</a>
+        <a href="#submissions" data-regular-admin-only hidden>Submissions</a>
         <a href="#emailParticipants" data-super-admin-only hidden>Email Participants</a>
         <a href="#dataReview" data-super-admin-only hidden>Data Review</a>
         <a href="#adminManagement" data-super-admin-only hidden>Admin Management</a>
@@ -63,6 +63,8 @@
                 <p>
                     Registration totals, participant distribution and recent activity.
                 </p>
+                <p id="summaryFetchedAt" class="muted-cell" aria-live="polite"></p>
+                <button id="refreshDashboardButton" class="secondary-button compact-button" type="button">Refresh dashboard data</button>
             </div>
 
             <a class="secondary-button link-button" href="/">
@@ -209,7 +211,7 @@
              REGISTRATIONS
         ====================================================== -->
 
-        <section class="data-panel" id="submissions" aria-labelledby="submissionReviewTitle">
+        <section class="data-panel" id="submissions" data-regular-admin-only hidden aria-labelledby="submissionReviewTitle">
 <div class="panel-heading"><div><p class="admin-kicker">Competition entries</p><h2 id="submissionReviewTitle">Submissions</h2><p class="panel-description">View registered competitions, current video links and replacement history. All times are shown in IST.</p></div></div>
 <div class="submission-totals"><p>Eligible participants <strong id="submissionEligibleCount">—</strong></p><p>Current links submitted <strong id="submissionReceivedCount">—</strong></p><p>Links still missing <strong id="submissionMissingCount">—</strong></p></div>
 <form id="submissionReviewFilters" class="submission-filter-grid">
@@ -310,6 +312,7 @@
                 </div>
             </form>
 
+            <p id="registrationsFetchedAt" class="muted-cell" aria-live="polite"></p>
             <div
                 id="dashboardStatus"
                 class="dashboard-status"
@@ -914,9 +917,10 @@ Gitanushilanam Team</textarea>
         </section>
     </div>
 
-    <script src="js/admin.js?v=20261129-campaigns1"></script>
+    <script src="js/admin-read-cache.js?v=20261218-1"></script>
+    <script src="js/admin.js?v=20261218-cache1"></script>
     <script src="js/admin-email-campaigns.js?v=20261216-video"></script>
-    <script src="js/admin-submissions.js?v=20261216-video"></script>
+    <script src="js/admin-submissions.js?v=20261218-role1"></script>
     <script src="js/admin-school-registrations.js?v=20261215-1"></script>
 </body>
 </html>
