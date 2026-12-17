@@ -39,14 +39,14 @@ window.quizTiles = (() => {
             return el;
         }
         const root = add(group, 'div', 'tile-board ' + (match ? 'tile-match' : 'tile-sequence'));
-        const help = add(root, 'p', 'tile-help', match ? copy.pair : copy.arrange);
+        const help = add(root, 'p', 'tile-help', q.helpText || (match ? copy.pair : copy.arrange));
         help.id = 'tileHelp';
         root.setAttribute('role', 'group');
         root.setAttribute('aria-describedby', help.id);
         const heads = add(root, 'div', 'tile-heads');
-        add(heads, 'span', '', match ? copy.terms : copy.order);
+        add(heads, 'span', '', q.termsLabel && match ? q.termsLabel : match ? copy.terms : copy.order);
         const right = add(heads, 'div', '');
-        add(right, 'span', '', match ? copy.meanings : copy.bank);
+        add(right, 'span', '', q.tilesLabel || (match ? copy.meanings : copy.bank));
         const reset = add(right, 'button', 'tile-reset', copy.reset);
         const grid = add(root, 'div', 'tile-grid');
         const live = add(root, 'span', 'tile-live');

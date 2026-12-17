@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>Competition Management | Gitanushilanam 2026</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Libre+Caslon+Display&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css?v=20261015-2"><link rel="stylesheet" href="css/admin-competitions.css?v=20261218-1">
+<link rel="stylesheet" href="css/sample-quiz.css?v=20261216-tiles"><link rel="stylesheet" href="css/official-exam.css?v=20261218-4">
+<script defer src="js/vendor/fflate.js"></script><script defer src="js/competition-workbook.js?v=20261218-1"></script>
+<script defer src="js/quiz-tiles.js?v=20261216-tiles"></script><script defer src="js/official-exam.js?v=20261218-4"></script>
+<script defer src="js/admin-competitions.js?v=20261218-2"></script></head>
+<body class="competition-admin"><header class="cm-header"><div><p class="cm-eyebrow">Gitanushilanam 2026 · Super Admin</p><h1>Competition Management</h1><p id="cmIdentity">Checking your session…</p></div><nav><a href="admin.html">Back to dashboard</a><button id="cmLogout" type="button">Log out</button></nav></header>
+<main class="cm-main"><form id="cmLocalLogin" class="cm-panel" hidden><h2>Local preview access</h2><label>Local administrator token<input id="cmLocalToken" type="password" autocomplete="off" required></label><p>Use the token in review_accounts/Organizer_Only.txt on this computer.</p><button type="submit">Open Competition Management</button></form>
+<p id="cmStatus" class="cm-status" role="status"></p>
+<div id="cmWorkspace" hidden><section class="cm-panel cm-filters" aria-label="Competition filters">
+<label>Competition and round<select id="cmRound"></select></label><label>Participant group<select id="cmGroup"><option value="">All groups</option><option value="sub_junior">Sub Junior</option><option value="junior">Junior</option><option value="senior">Senior</option><option value="youth_adult">Youth / Adult</option></select></label>
+<button id="cmRefresh" type="button">Refresh</button><p id="cmFetched">No snapshot loaded.</p></section>
+<nav id="cmViews" class="cm-tabs" aria-label="Management views">
+<button data-view="summary" aria-selected="true">Overview</button><button data-view="participants">Participants &amp; allowances</button><button data-view="results">Results &amp; selection</button><button data-view="evaluation">Submissions &amp; evaluation</button><button data-view="imports">Import &amp; export</button><button data-view="exam">Exam setup &amp; preview</button><button data-view="audit">Change history</button></nav>
+<section id="cmView" class="cm-panel" aria-live="polite"></section></div></main>
+<dialog id="cmDetail" class="cm-dialog"><header><h2 id="cmDetailTitle">Participant</h2><button id="cmDetailClose" type="button" class="secondary">Close</button></header><div id="cmDetailBody"></div></dialog>
+<dialog id="cmConfirm" class="cm-dialog"><h2>Review this change</h2><p id="cmConfirmScope"></p><div id="cmImpact"></div><label>Reason<textarea id="cmReason" maxlength="500" required rows="3"></textarea></label><label class="cm-check"><input id="cmAgree" type="checkbox"> I reviewed the impact and confirm this change.</label><p id="cmConfirmStatus" role="status"></p><div class="cm-actions"><button id="cmCancel" class="secondary" type="button">Cancel</button><button id="cmApply" type="button">Confirm change</button></div></dialog>
+</body></html>

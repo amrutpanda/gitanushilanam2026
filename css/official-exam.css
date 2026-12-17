@@ -1,0 +1,79 @@
+/* Language selection for the official exams; Sample Quiz keeps its own styling. */
+[data-official-exam] .practice-result .practice-actions { justify-content: center; }
+[data-official-exam] .official-language {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(160px, 190px);
+    align-items: center;
+    gap: 14px;
+    margin: 18px 0;
+    padding: 18px;
+    border: 1px solid #d3ad62;
+    border-radius: 18px;
+    background: radial-gradient(ellipse at top left, #ffe7ad80, transparent 65%),
+        linear-gradient(120deg, #fffaf0, #f2edf9);
+    box-shadow: 0 0 0 3px #e8c77526, 0 5px 24px #c79a3c30;
+}
+[data-official-exam] .official-language label {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0;
+    color: var(--indigo);
+    font: 800 16px/1.4 Manrope, sans-serif;
+    cursor: pointer;
+}
+.official-language-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    flex: 0 0 48px;
+    height: 48px;
+    border: 1px solid #d3ad62;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #fff6da, #f3d791);
+    box-shadow: 0 0 16px #e1b9575c;
+    color: #41316b;
+    font-size: 22px;
+}
+.official-language-icon span { align-self: flex-end; margin-bottom: 5px; font-size: 17px; }
+.official-language-hindi {
+    display: block;
+    margin-top: 3px;
+    color: #57476f;
+    font: 500 14px/1.5 "Noto Sans Devanagari", Mangal, system-ui, sans-serif;
+}
+[data-official-exam] .official-language select,
+.official-language #practiceMedium {
+    width: 100%;
+    min-height: 50px;
+    margin: 0;
+    padding: 10px 12px;
+    border: 2px solid #79609d;
+    border-radius: 12px;
+    background-color: #fff;
+    color: #30204f;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 2px 10px #70548d1a;
+}
+.official-language select:hover:not(:disabled) { border-color: #4c2c78; }
+.official-language select:focus-visible { outline: 3px solid #6c438e; outline-offset: 4px; }
+.official-language select:disabled { cursor: default; }
+[data-official-exam] .official-launch .official-language { grid-template-columns: minmax(0, 1fr); }
+.official-coming-soon {
+    width: min(460px, calc(100vw - 32px));
+    max-height: calc(100dvh - 32px);
+    text-align: center;
+}
+.official-coming-soon::backdrop { background: #17213d80; backdrop-filter: blur(4px); }
+.official-coming-soon .practice-actions { justify-content: center; }
+@media (max-width: 600px) {
+    [data-official-exam] .official-language {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+        padding: 16px;
+        margin: 14px 0;
+    }
+}
