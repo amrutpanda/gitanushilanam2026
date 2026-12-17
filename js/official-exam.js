@@ -120,7 +120,8 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
             <div class="practice-medium official-language" lang="en">${languageChoice('practiceMedium', true)}</div>
             <div class="practice-heading"><h3 id="practiceHeading"></h3>
                 <p id="practiceInfo" role="status">Checking your attempts…</p></div>
-            <p id="practiceWindow" class="field-help"></p><div id="practiceBody"></div>
+            <p id="practiceWindow" class="field-help"></p>
+            <p id="practicePreviousSubmission" class="field-help" hidden></p><div id="practiceBody"></div>
             <div class="practice-actions"><button class="button secondary" id="practiceClose"></button>
             <button class="button" id="practiceStart" disabled></button></div></div>`;
         get('practiceClose').onclick = () => reset();
@@ -151,6 +152,9 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
             : settings.opens_at ? date(settings.opens_at) + ' to ' + date(settings.closes_at-1) + ' IST' : '';
         get('practiceStart').textContent = resume ? copy.resume : copy.start;
         get('practiceClose').textContent = copy.close;
+        const previous = get('practicePreviousSubmission');
+        previous.hidden = attempt?.status !== 'submitted';
+        previous.textContent = previous.hidden ? '' : 'Your previous submission was received. Submissions remaining: ' + settings.remaining_submissions + '.';
         if (waiting) {
             get('practiceInfo').textContent = waiting;
             get('practiceInfo').classList.add('practice-opening');
@@ -170,7 +174,13 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
             if (version !== generation) return;
             settings = {...data.exam,remaining_submissions:data.remaining_submissions};
             previousAttemptId=data.can_start_new ? attempt?.id : undefined;
-            if (attempt && attempt.status !== 'active' && !data.can_start_new) { result(attempt); return; }
+            // A completed paper does not mean the allowance is exhausted: the next
+            // attempt may simply be waiting for the exam window to open again.
+            const waitingForNextAttempt = attempt?.status === 'submitted' && data.remaining_submissions > 0 && data.unavailable;
+            if (attempt && attempt.status !== 'active' && !data.can_start_new && !waitingForNextAttempt) {
+                result(attempt, data.remaining_submissions < 1);
+                return;
+            }
             if (version !== generation) return;
             const waiting = data.unavailable;
             const resume = attempt?.status === 'active';
@@ -415,7 +425,7 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
             get('practiceSubmit').disabled=false;
         }
     }
-    function result(attempt) {
+    function result(attempt, exhausted = false) {
         forget(attempt.id);
         try { sessionStorage.removeItem(sessionKey); } catch {}
         quiz=null;
@@ -431,6 +441,7 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
             ? typeof attempt.result==='object' && attempt.result ? 'Published score: '+attempt.result.score+' / '+attempt.result.maximum
                 : 'Your answers have been received. Results will be published later.'
             : 'The exam time has ended. Your last confirmed server save is retained for organizer review. A new attempt is not available.';
+        if (attempt.status === 'submitted' && exhausted) get('examResultMessage').textContent += ' No submissions remaining.';
         get('practiceClose').onclick=()=>reset();
         get('practiceClose').focus();
     }
