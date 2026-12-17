@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="css/sample-quiz.css?v=20261216-tiles">
 <script src="js/quiz-tiles.js?v=20261216-tiles" defer></script>
 <script src="js/sample-quiz.js?v=20261216-tiles" defer></script>
-<script src="js/submissions.js?v=20261215-6" defer></script><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" defer></script></head>
+<script src="js/submissions.js?v=20261217-shared" defer></script><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" defer></script></head>
 <body class="competition-guide submission-page" data-competition=""><a class="skip-link" href="#main">Skip to content</a><header class="site-header" >
             <nav aria-label="Primary navigation" class="nav shell">
                 <a aria-label="Gitanushilanam 2026 home" class="brand" href="index.html">
@@ -65,17 +65,18 @@
         </header><main id="main" class="shell guide-main"><nav class="guide-breadcrumb" aria-label="Breadcrumb"><a href="index.html">Home</a><span aria-hidden="true">/</span><a href="index.html#competitions">Competitions</a><span aria-hidden="true">/</span><a href="submissions.html">Submissions</a></nav>
 <div class="submission-intro"><p class="guide-eyebrow">Gitanushilanam 2026 · Competition submissions</p><h1>Participant dashboard</h1><p>Take the Sample Quiz or manage your Shloka Recitation and Gita Reel submissions.</p></div>
 <div class="submission-layout"><div class="submission-workspace"><section class="panel login-panel" id="submissionLogin"><h2>Participant login</h2><p>Use your registration email and phone number. Students registered through a school can enter their 16-digit Login ID in the phone field.</p>
-<form id="submissionLoginForm"><label for="submissionEmail">Registered email</label><input id="submissionEmail" type="email" autocomplete="off" maxlength="254" required>
-<label for="submissionPhone">Registered phone number</label>
+<form id="submissionLoginForm" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"><label for="submissionEmail">Registered email</label><input id="submissionEmail" type="email" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore maxlength="254" required>
+<label for="submissionPhone">Registered phone number or school Login ID</label>
 <div class="phone-number-group">
-    <select id="submissionPhoneCountryCode" class="country-code-select" aria-label="Phone country code" autocomplete="tel-country-code"><option value="+91" selected>+91 India</option></select>
-    <input id="submissionPhone" type="tel" autocomplete="off" maxlength="50" placeholder="98765 43210" required aria-describedby="submissionPhoneHelp">
+    <select id="submissionPhoneCountryCode" class="country-code-select" aria-label="Phone country code" autocomplete="off"><option value="+91" selected>+91 India</option></select>
+    <input id="submissionPhone" type="text" inputmode="tel" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore maxlength="50" placeholder="Phone or 16-digit ID" required aria-describedby="submissionPhoneHelp">
 </div>
 <p id="submissionPhoneHelp" class="field-help">Use your registered phone, which may differ from your WhatsApp number. You can also paste a full number starting with +.</p>
 <div class="verification"><div class="cf-turnstile" data-sitekey="0x4AAAAAAE_c66rSIocTR0zk" data-theme="light" data-size="compact" data-action="participant_submission_login" data-callback="onSubmissionLoginVerified" data-expired-callback="onSubmissionLoginExpired" data-error-callback="onSubmissionLoginError"></div></div>
 <p id="submissionVerification" class="status" role="status"></p><button class="button" type="submit">Log in</button><p id="submissionLoginStatus" class="status" role="status"></p></form></section>
 <p id="submissionPageStatus" class="status" role="status"></p><button class="button secondary" id="retrySubmissionLoad" type="button" hidden>Retry loading submissions</button>
 <div id="submissionAccount" hidden><section class="panel account-summary"><div><h2 id="participantName"></h2><p id="participantContact"></p></div><button id="submissionLogout" class="button secondary" type="button">Log out</button></section>
+<p class="field-help">Sharing this computer? Log out before the next student signs in.</p>
 <section aria-labelledby="registeredTitle"><h2 id="registeredTitle">Your registered competitions</h2><div id="competitionCards" class="submission-cards"></div></section>
 <section class="panel" id="submissionEditor" hidden aria-labelledby="editorTitle"><h2 id="editorTitle"></h2><p id="submissionDeadline" class="deadline-note"></p>
 <div id="savedSubmission" class="saved-submission"><p id="savedSubmissionStatus"></p><a id="savedSubmissionLink" target="_blank" rel="noopener noreferrer" hidden>Open saved video ↗</a><p id="savedSubmissionTime" class="field-help"></p></div>

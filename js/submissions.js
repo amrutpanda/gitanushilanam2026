@@ -73,7 +73,16 @@
     populatePhoneCodes();
     import('https://cdn.jsdelivr.net/npm/@countrystatecity/countries-browser@1.0.4/+esm')
         .then(({ getCountries }) => getCountries()).then(populatePhoneCodes).catch(() => {});
-    let token = storage.read(sessionKey, ''), verification = '', state = null, selected = null, draft = null;
+    // Keep logins in memory. Only an intentional trip to a submission editor
+    // can carry a regular session into the next page in this tab.
+    function takeEditorSession() {
+        const next = storage.read(sessionKey);
+        storage.remove(sessionKey);
+        if (next?.page !== location.pathname || !(next.expires > Date.now())) return '';
+        return typeof next.token === 'string' && !next.token.startsWith('school.') ? next.token : '';
+    }
+    let token = takeEditorSession();
+    let destination = '', verification = '', state = null, selected = null, draft = null;
     let busy = false, loading = false, loginBusy = false, clockOffset = 0;
     function status(id, text, error = false) { $(id).textContent = text; $(id).classList.toggle('is-error', error); }
     function formatTime(value) { return value ? new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }).format(new Date(value)) + ' IST' : ''; }
@@ -93,14 +102,25 @@
     const quiz = window.createSampleQuiz(post, () => { lastActivity = Date.now(); }, participantName);
     const schoolSession = () => typeof token === 'string' && token.startsWith('school.');
     const idleLimit = 5 * 60 * 1000;
-    let lastActivity = 0, pageLeft = false;
+    let lastActivity = Date.now(), pageLeft = false;
     function clearCredentials() {
-        $('submissionEmail').value = $('submissionPhone').value = '';
+        // Fresh controls also discard the previous student's edit/undo history.
+        for (const id of ['submissionEmail', 'submissionPhone']) {
+            const field = $(id);
+            field.value = '';
+            field.replaceWith(field.cloneNode(false));
+        }
     }
+    // Some browsers fill saved profile data even with autocomplete disabled.
+    $('submissionLoginForm').addEventListener('input', ({target}) => {
+        if (target.id !== 'submissionEmail' && target.id !== 'submissionPhone') return;
+        if (CSS.supports('selector(:autofill)') && target.matches(':autofill')) target.value = '';
+    });
     function signOut(message = '') {
         quiz.reset();
         clearCredentials();
-        token = ''; storage.remove(sessionKey); state = selected = draft = null;
+        token = destination = ''; storage.remove(sessionKey); state = selected = draft = null;
+        $('submissionPhoneCountryCode').value = '+91';
         $('submissionAccount').hidden = true; $('submissionLogin').hidden = false;
         $('competitionCards').replaceChildren(); $('participantName').textContent = $('participantContact').textContent = '';
         if (!samplePage) {
@@ -108,16 +128,18 @@
             $('videoLink').value = ''; $('savedSubmissionLink').removeAttribute('href'); $('savedSubmissionLink').hidden = true;
             $('savedSubmissionStatus').textContent = $('savedSubmissionTime').textContent = '';
         }
+        if (!pageLeft) resetVerification();
         $('submissionLogout').disabled = false; $('retrySubmissionLoad').hidden = true; status('submissionPageStatus', ''); status('submissionLoginStatus', message, Boolean(message));
     }
     async function request(path, options = {}, authenticated = true) {
+        const current = token;
         const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 30000);
         try {
             const response = await fetch(api + path, { ...options, signal: controller.signal, headers: { ...options.headers, ...(authenticated ? { Authorization: `Bearer ${token}` } : {}) } });
             let result; try { result = await response.json(); } catch { throw new Error('The server returned an unexpected response. Please retry.'); }
             if (!response.ok || !result.success) {
                 const error = new Error(result.message || 'Unable to complete the request.'); error.status = response.status;
-                if (authenticated && response.status === 401) signOut('Your session expired. Log in again to continue.');
+                if (authenticated && current === token && response.status === 401) signOut('Your session expired. Log in again to continue.');
                 throw error;
             }
             return result;
@@ -145,7 +167,12 @@
             }
             if (competition.accepts_links) {
                 const link = document.createElement('a'); link.className = 'button secondary'; link.href = competition.page;
-                link.textContent = competition.closed ? 'View submission' : 'Manage submission'; card.append(link);
+                link.textContent = competition.closed ? 'View submission' : 'Manage submission';
+                link.addEventListener('click', event => {
+                    if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
+                    if (link.origin === location.origin && !schoolSession()) destination = link.pathname;
+                });
+                card.append(link);
             }
             $('competitionCards').append(card);
         }
@@ -203,11 +230,7 @@
             const result = await post('/api/participant-submissions/login', credentials, false);
             if (pageLeft) return;
             token = result.session_token;
-            // School credentials and sessions must stay out of browser storage.
-            if (schoolSession()) {
-                storage.remove(sessionKey);
-                lastActivity = Date.now();
-            } else storage.write(sessionKey, token);
+            lastActivity = Date.now();
             status('submissionLoginStatus', ''); await load();
         } catch (error) { status('submissionLoginStatus', error.message, true); }
         finally { loginBusy = false; button.disabled = false; resetVerification(); }
@@ -255,28 +278,34 @@
     }
     $('submissionLogout').addEventListener('click', () => { if (!busy) logout(); });
     function checkIdle() {
-        if (schoolSession() && !quiz.running() && Date.now() - lastActivity >= idleLimit) {
+        if (quiz.running() || busy || loginBusy || Date.now() - lastActivity < idleLimit) return;
+        if (token) {
             logout('Signed out due to inactivity. Please log in again.');
+        } else if ($('submissionEmail').value || $('submissionPhone').value) {
+            clearCredentials();
         }
+        lastActivity = Date.now();
     }
-    for (const event of ['pointerdown', 'keydown', 'wheel']) {
+    for (const event of ['pointerdown', 'keydown', 'wheel', 'input']) {
         window.addEventListener(event, () => {
             checkIdle();
-            if (schoolSession()) lastActivity = Date.now();
+            lastActivity = Date.now();
         }, { passive: true });
     }
     document.addEventListener('visibilitychange', checkIdle);
     window.addEventListener('pagehide', () => {
         pageLeft = true;
-        clearCredentials();
         quiz.reset(true);
-        if (schoolSession()) logout();
+        if (token && destination && !schoolSession()) {
+            const next = { token, page: destination, expires: Date.now() + 15000 };
+            signOut();
+            storage.write(sessionKey, next);
+        } else logout();
     });
     window.addEventListener('pageshow', event => {
         clearCredentials();
         if (event.persisted) location.reload();
     });
     setInterval(() => { checkIdle(); if (selected) controls(); }, 1000);
-    if (schoolSession()) logout(); // Discard any previously persisted school session.
     if (token) load();
 })();
