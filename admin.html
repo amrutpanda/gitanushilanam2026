@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, nofollow">
     <title>Admin Dashboard | Gitanushilanam 2026</title>
-    <link rel="stylesheet" href="css/admin.css?v=20261103-trend">
+    <link rel="stylesheet" href="css/admin.css?v=20261218-load2">
     <link rel="stylesheet" href="css/admin-submissions.css?v=20261127sub1">
     <link rel="stylesheet" href="css/admin-email-campaigns.css?v=20261129-1">
     <link rel="stylesheet" href="css/admin-school-registrations.css?v=20261215-1">
@@ -63,13 +63,13 @@
                 <p>
                     Registration totals, participant distribution and recent activity.
                 </p>
-                <p id="summaryFetchedAt" class="muted-cell" aria-live="polite"></p>
-                <button id="refreshDashboardButton" class="secondary-button compact-button" type="button">Refresh dashboard data</button>
+                <p id="summaryFetchedAt" class="muted-cell" aria-live="polite">Loading dashboard data…</p>
             </div>
 
-            <a class="secondary-button link-button" href="/">
-                View public website
-            </a>
+            <div class="dashboard-heading-actions">
+                <button id="refreshDashboardButton" class="primary-button dashboard-refresh" type="button" disabled>↻ Refresh dashboard data</button>
+                <a class="secondary-button link-button" href="/">View public website</a>
+            </div>
         </section>
 
         <section class="summary-grid" aria-label="Registration summary">
@@ -918,7 +918,7 @@ Gitanushilanam Team</textarea>
     </div>
 
     <script src="js/admin-read-cache.js?v=20261218-1"></script>
-    <script src="js/admin.js?v=20261218-cache1"></script>
+    <script src="js/admin.js?v=20261218-load2"></script>
     <script src="js/admin-email-campaigns.js?v=20261216-video"></script>
     <script src="js/admin-submissions.js?v=20261218-role1"></script>
     <script src="js/admin-school-registrations.js?v=20261215-1"></script>

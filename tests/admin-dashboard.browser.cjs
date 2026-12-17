@@ -6,8 +6,9 @@ const staged = process.env.ADMIN_STAGED_DIR || site;
 (async () => {
     const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox'] });
     try {
-        for (const role of ['super_admin', 'admin']) {
-            const context = await browser.newContext(), page = await context.newPage(), calls = [], errors = [];
+        for (const { role, auxiliaryFailure = false } of [{ role: 'super_admin' }, { role: 'admin' }, { role: 'super_admin', auxiliaryFailure: true }]) {
+            const context = await browser.newContext({ viewport: { width: 1440, height: 900 } }), page = await context.newPage(), calls = [], errors = [];
+            page.setDefaultTimeout(7000);
             page.on('pageerror', error => errors.push(error.message));
             await page.clock.install();
             await page.addInitScript(() => { if (window.top === window && location.origin === 'http://127.0.0.1:5500') sessionStorage.setItem('gitanushilanam_admin_session', 'mock-admin-session'); });
@@ -19,6 +20,10 @@ const staged = process.env.ADMIN_STAGED_DIR || site;
                     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
                     calls.push({ path: url.pathname, method: request.method(), query: url.search });
                     let data = { success: true };
+                    // Reproduce the real startup race: the school POST finishes while dashboard GETs are loading.
+                    if (['/admin/api/summary', '/admin/api/filter-options', '/admin/api/registrations'].includes(url.pathname)) await new Promise(resolve => setTimeout(resolve, 100));
+                    if (url.pathname === '/admin/api/school-registrations') await new Promise(resolve => setTimeout(resolve, 40));
+                    if (auxiliaryFailure && url.pathname === '/admin/api/admins') return route.fulfill({ status: 500, headers, body: JSON.stringify({ success: false, message: 'Admin accounts temporarily unavailable.' }) });
                     if (url.pathname === '/api/admin/session') data.admin = { role, name: 'Fixture Admin', email: 'fixture@example.test' };
                     else if (url.pathname === '/admin/api/summary') data = { ...data, summary: { total: 60, quiz: 60, shloka_recitation: 2, animated_bg_video: 1, treasure_hunt: 0 }, participant_groups: {}, review: {}, daily_registrations: [], participants_by_state: [] };
                     else if (url.pathname === '/admin/api/filter-options') data = { ...data, countries: ['India'], states: ['Odisha'] };
@@ -27,14 +32,15 @@ const staged = process.env.ADMIN_STAGED_DIR || site;
                         data = { ...data, page: number, total_pages: 2, total: 60, registrations: [{ id: number, name: `Participant ${number} v${version}`, email: 'fixture@example.test', phone: '0000000000', registration_type: 'individual', participant_group: 'junior', bhagavad_gita_quiz: 1 }] };
                         if (url.searchParams.get('search') === 'Concurrent') await new Promise(resolve => setTimeout(resolve, 70));
                     } else if (url.pathname.startsWith('/admin/api/registrations/')) version++;
+                    else if (url.pathname === '/admin/api/school-registrations') data = { ...data, schools: [], students: [], total: 0, page_size: 30 };
+                    else if (url.pathname === '/admin/api/email-campaigns') data.campaigns = [];
+                    else if (url.pathname === '/admin/api/email-campaigns/usage') data.usage = { available: false, message: 'No allowance configured.' };
                     else if (url.pathname === '/admin/api/admins') data.admins = [];
                     else if (url.pathname === '/admin/api/audit-log') data.entries = [];
                     else if (url.pathname === '/admin/api/submissions') data = { ...data, page: 1, total_pages: 1, total: 0, participants: [], counts: { eligible_participants: 0, submitted_links: 0, missing_links: 0 } };
                     return route.fulfill({ status: 200, headers, body: JSON.stringify(data) });
                 }
                 if (url.origin !== 'http://127.0.0.1:5500') return route.abort();
-                // Isolate the changed dashboard modules; school and campaign workflows have separate checks.
-                if (['/js/admin-email-campaigns.js', '/js/admin-school-registrations.js'].includes(url.pathname)) return route.fulfill({ contentType: 'application/javascript', body: '' });
                 const relative = decodeURIComponent(url.pathname).replace(/^\//, '');
                 const candidate = path.join(staged, relative), file = fs.existsSync(candidate) ? candidate : path.join(site, relative);
                 if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return route.fulfill({ status: 404, body: '' });
@@ -43,6 +49,22 @@ const staged = process.env.ADMIN_STAGED_DIR || site;
             });
             await page.goto('http://127.0.0.1:5500/admin.html');
             await page.getByText('Participant 1 v1', { exact: true }).waitFor();
+            await page.waitForFunction(() => !document.getElementById('refreshDashboardButton').disabled);
+            assert.equal(await page.locator('#totalRegistrations').innerText(), '60', 'Summary must appear on initial load without pressing Refresh');
+            assert.equal(calls.filter(c => c.path === '/admin/api/school-registrations').length, role === 'super_admin' ? 1 : 0);
+            assert.equal(calls.filter(c => c.path === '/admin/api/summary').length, 1, 'Startup must not need a retry');
+            if (auxiliaryFailure) assert.match(await page.locator('#dashboardStatus').innerText(), /Admin accounts temporarily unavailable/);
+            const refreshButton = page.locator('#refreshDashboardButton');
+            assert.equal(await refreshButton.isVisible(), true);
+            assert.equal(await refreshButton.evaluate(el => getComputedStyle(el).color), 'rgb(255, 255, 255)');
+            if (role === 'super_admin' && !auxiliaryFailure) {
+                await page.screenshot({ path: '/tmp/admin-dashboard-initial-load/desktop.png' });
+                await page.setViewportSize({ width: 390, height: 844 });
+                const box = await refreshButton.boundingBox();
+                assert.ok(box.width >= 160 && box.height >= 44 && box.x >= 0 && box.x + box.width <= 390, 'Refresh must be large and fit the mobile screen');
+                await page.screenshot({ path: '/tmp/admin-dashboard-initial-load/mobile.png' });
+                await page.setViewportSize({ width: 1440, height: 900 });
+            }
             assert.equal(await page.locator('#submissions').isVisible(), role === 'admin');
             assert.equal(await page.locator('a[href="#submissions"]').isVisible(), role === 'admin');
             assert.equal(await page.locator('a[href="admin-competitions.html"]').isVisible(), role === 'super_admin');
@@ -79,6 +101,18 @@ const staged = process.env.ADMIN_STAGED_DIR || site;
                 await page.evaluate(() => adminFetch('/admin/api/registrations/1', { method: 'DELETE' }));
                 await page.evaluate(() => loadRegistrations(1));
                 assert.equal(registrations(), beforeWrite + 2, 'Deletes must also invalidate snapshots');
+                const beforeSchoolRead = registrations();
+                await page.evaluate(async () => {
+                    await adminFetch('/admin/api/school-registrations', { method: 'POST', body: '{}' });
+                    await adminFetch('/admin/api/school-registrations/export', { method: 'POST', body: '{}' });
+                    await loadRegistrations(1);
+                });
+                assert.equal(registrations(), beforeSchoolRead, 'Read-only school POSTs must preserve dashboard snapshots');
+                await page.evaluate(async () => {
+                    await adminFetch('/admin/api/school-registrations/1000100001', { method: 'PATCH', body: '{}' });
+                    await loadRegistrations(1);
+                });
+                assert.equal(registrations(), beforeSchoolRead + 1, 'School edits must still invalidate snapshots');
             }
             const beforeLeave = registrations();
             await page.evaluate(() => { dispatchEvent(new Event('pagehide')); });
@@ -88,7 +122,7 @@ const staged = process.env.ADMIN_STAGED_DIR || site;
             assert.equal(await page.evaluate(() => sessionStorage.length), 1, 'Only the login token should be stored');
             assert.deepEqual(errors, []);
             await context.close();
-            console.log('PASS:', role, 'visibility, request reuse, expiry without polling, refresh, request coalescing, fresh authentication, invalidation and storage checks.');
+            console.log('PASS:', role, auxiliaryFailure ? 'with unavailable admin panel' : '', 'automatic initial load with all dashboard scripts, visible refresh, visibility, request reuse, expiry without polling, refresh, request coalescing, fresh authentication, invalidation and storage checks.');
         }
     } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

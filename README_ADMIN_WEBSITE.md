@@ -38,10 +38,15 @@ identical requests already loading share one fetch. Expiration does not poll the
 API: a subsequent read fetches fresh data. **Refresh dashboard data** bypasses
 snapshots and reloads the summary, filter options and current registration page.
 The summary and registration list each show their original fetch time in IST.
+Opening the dashboard automatically loads its summary, filters and first page.
+Admin-account and audit panels load independently, so their failure cannot prevent
+registration records from appearing. The prominent blue Refresh button is optional.
 
 Authentication checks, individual-record operations, email actions and other API
 routes always go to the server. Writes clear the read snapshots before and after
 the request; logout, permission failures and leaving the page clear them as well.
+School-list and school-export POST requests are reads: they remain uncached and
+do not clear dashboard snapshots or interrupt the initial load.
 In-flight stale reads cannot repopulate the cache. No participant data is stored in
 localStorage or sessionStorage; sessionStorage holds the existing login token only.
 

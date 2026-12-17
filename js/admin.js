@@ -200,7 +200,14 @@ function showFetchedAt(id, response) {
 async function adminFetch(path, options = {}) {
     const sessionToken = sessionStorage.getItem(ADMIN_SESSION_STORAGE_KEY);
     if (!sessionToken) { goToLogin(); throw new Error('No active admin session.'); }
-    const method = (options.method || 'GET').toUpperCase(), writing = !['GET', 'HEAD'].includes(method);
+    const method = (options.method || 'GET').toUpperCase();
+    // School filters/export use POST to send search criteria, but do not change records.
+    const pathname = new URL(path, ADMIN_API_BASE_URL).pathname;
+    const schoolRead = method === 'POST' && [
+        '/admin/api/school-registrations',
+        '/admin/api/school-registrations/export'
+    ].includes(pathname);
+    const writing = !['GET', 'HEAD'].includes(method) && !schoolRead;
     const send = async () => {
         const response = await fetch(`${ADMIN_API_BASE_URL}${path}`, {
             ...options, headers: { ...(options.headers || {}), Authorization: `Bearer ${sessionToken}` }
@@ -2009,6 +2016,8 @@ logoutButton.addEventListener("click", async function () {
 ========================================================= */
 
 async function initializeDashboard() {
+    const refreshButton = document.getElementById('refreshDashboardButton');
+    refreshButton.disabled = true;
     try {
         const sessionValid = await loadSession();
 
@@ -2016,25 +2025,23 @@ async function initializeDashboard() {
             return;
         }
 
-        await Promise.all([
+        // Start each panel independently so an auxiliary failure cannot hide registrations.
+        const results = await Promise.allSettled([
             loadSummary(),
-            loadFilterOptions()
+            loadFilterOptions(),
+            loadRegistrations(1),
+            ...(isSuperAdmin ? [loadAdmins(), loadAuditLog()] : [])
         ]);
-
-        if (isSuperAdmin) {
-            await Promise.all([
-                loadAdmins(),
-                loadAuditLog()
-            ]);
-        }
-
-        await loadRegistrations(1);
+        const failed = results.find(result => result.status === 'rejected');
+        if (failed) throw failed.reason;
     } catch (error) {
         console.error("Dashboard initialization error:", error);
         showDashboardStatus(
             error instanceof Error ? error.message : "Unable to initialize the dashboard.",
             true
         );
+    } finally {
+        refreshButton.disabled = false;
     }
 }
 

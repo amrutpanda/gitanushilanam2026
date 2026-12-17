@@ -622,6 +622,24 @@ button {
     letter-spacing: -0.035em;
 }
 
+.dashboard-heading-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+}
+
+.dashboard-refresh {
+    min-height: 46px;
+    padding: 10px 18px;
+    box-shadow: 0 4px 12px rgba(49, 94, 251, 0.22);
+}
+
+.dashboard-refresh:focus-visible {
+    outline: 3px solid var(--primary-dark);
+    outline-offset: 3px;
+}
+
 .page-heading > div > p:last-child,
 .section-heading-row > div > p:last-child,
 .panel-description {
