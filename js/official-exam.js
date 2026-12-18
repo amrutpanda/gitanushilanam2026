@@ -14,19 +14,80 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
     const prefix = 'gita-official-draft:';
     const sessionKey = 'gita-exam-owner:' + participant + ':' + exam.id;
     let session, releaseLock, saveTimer, saveDue = 0, attemptedSlot = 0, pendingSave = false, settings;
-    function ownerSession() {
-        let value = sessionStorage.getItem(sessionKey);
-        if (!/^[a-f0-9]{64}$/.test(value || '')) {
-            value = [...crypto.getRandomValues(new Uint8Array(32))].map(b=>b.toString(16).padStart(2,'0')).join('');
-            sessionStorage.setItem(sessionKey,value);
+    // The random attempt UUID is returned after login and is never put in localStorage.
+    // Use it to seal this browser's recovery copy on shared school computers.
+    const recoveryPrefix = 'gita-exam-recovery-v1:';
+    const hex = bytes => [...bytes].map(b=>b.toString(16).padStart(2,'0')).join('');
+    let recovery;
+    function pruneRecovery() {
+        try {
+            for (let i=localStorage.length-1; i>=0; i--) {
+                const name = localStorage.key(i);
+                if (!name?.startsWith(recoveryPrefix)) continue;
+                try {
+                    if (JSON.parse(localStorage.getItem(name))?.expires > Date.now()) continue;
+                } catch {}
+                localStorage.removeItem(name);
+            }
+        } catch {} // Storage can be disabled. Keep the original tab fallback.
+    }
+    async function browserRecovery(id) {
+        if (exam.id.startsWith('preview-')) return null;
+        try {
+            const encode = value => new TextEncoder().encode(value);
+            const material = new Uint8Array(await crypto.subtle.digest('SHA-512', encode(recoveryPrefix + sessionKey + ':' + id)));
+            const name = recoveryPrefix + hex(material.slice(0, 16));
+            const key = await crypto.subtle.importKey('raw', material.slice(16, 48), 'AES-GCM', false, ['encrypt','decrypt']);
+            let sequence = 0;
+            return {
+                async read() {
+                    try {
+                        const entry = JSON.parse(localStorage.getItem(name));
+                        if (!entry || entry.expires <= Date.now()) return;
+                        const unpack = value => Uint8Array.from(atob(value), c=>c.charCodeAt(0));
+                        const bytes = await crypto.subtle.decrypt({name:'AES-GCM',iv:unpack(entry.iv)},key,unpack(entry.data));
+                        return JSON.parse(new TextDecoder().decode(bytes));
+                    } catch {}
+                },
+                async write(owner, draft, ttl) {
+                    const order = ++sequence;
+                    try {
+                        const iv = crypto.getRandomValues(new Uint8Array(12));
+                        const bytes = await crypto.subtle.encrypt({name:'AES-GCM',iv}, key, encode(JSON.stringify({owner,draft})));
+                        // A slow encryption must never undo a newer answer, logout or submission.
+                        if (recovery !== this || order !== sequence) return;
+                        const pack = bytes => btoa(String.fromCharCode(...bytes));
+                        localStorage.setItem(name,JSON.stringify({expires:Date.now()+ttl+60000,iv:pack(iv),data:pack(new Uint8Array(bytes))}));
+                    } catch {}
+                },
+                remove() {
+                    sequence++;
+                    try { localStorage.removeItem(name); } catch {}
+                }
+            };
+        } catch { return null; }
+    }
+    function ownerSession(saved) {
+        let value = saved?.owner;
+        // Keep the original same-tab path for older pages and storage-restricted retries.
+        if (!value) {
+            try { value = sessionStorage.getItem(sessionKey); } catch {}
         }
+        if (!/^[a-f0-9]{64}$/.test(value || '')) value = hex(crypto.getRandomValues(new Uint8Array(32)));
+        try { sessionStorage.setItem(sessionKey,value); } catch {}
         return value;
     }
-    async function ownTab() {
+    function releaseTab() {
+        recovery = null;
+        releaseLock?.();
+        releaseLock = null;
+    }
+    async function ownTab(version) {
         if (releaseLock) return;
         if (!navigator.locks) throw new Error('Please use a current browser that supports secure exam tabs.');
         await new Promise((resolve,reject)=>{
             navigator.locks.request(sessionKey,{ifAvailable:true},async lock=>{
+                if (generation !== version) { resolve(); return; }
                 if (!lock) { reject(new Error('This exam is already open in another tab. Return to that tab.')); return; }
                 await new Promise(done=>{ releaseLock=done; resolve(); });
             }).catch(reject);
@@ -42,7 +103,9 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
         // No email, token, name, question text or grading data. Reading the draft
         // requires the Worker to return this random attempt ID after login.
         const { id, answers, position, nextAt, deadline, revision, session_version, locked } = quiz;
-        try { sessionStorage.setItem(prefix + id, JSON.stringify({ answers, position, nextAt, deadline, revision, session_version, locked })); } catch {}
+        const draft = { answers, position, nextAt, deadline, revision, session_version, locked, updatedAt:Date.now() };
+        try { sessionStorage.setItem(prefix + id, JSON.stringify(draft)); } catch {}
+        recovery?.write(session, draft, Math.max(0,deadline-now()));
     }
     function forget(id) {
         try { sessionStorage.removeItem(prefix + id); } catch {}
@@ -52,9 +115,11 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
         if (q.tiles) return a === 0 || window.quizTiles.valid(a, q.tiles.length);
         return Number.isInteger(a) && a >= 0 && a < 2**q.options.length && (q.multiple || !(a & (a-1)));
     }
-    function restore() {
+    function restore(browserDraft) {
+        let draft;
+        try { draft = JSON.parse(sessionStorage.getItem(prefix + quiz.id)); } catch {}
+        if (browserDraft && (!draft || browserDraft.updatedAt > (draft.updatedAt || 0))) draft = browserDraft;
         try {
-            const draft = JSON.parse(sessionStorage.getItem(prefix + quiz.id));
             if (!draft || draft.deadline !== quiz.deadline || draft.session_version !== quiz.session_version ||
                 !Number.isSafeInteger(draft.revision) || draft.revision < quiz.revision || draft.position < quiz.position || !Array.isArray(draft.answers) ||
                 draft.answers.length !== quiz.questions.length ||
@@ -74,7 +139,7 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
         clearTimeout(openingTimer);
         clearInterval(timer);
         clearTimeout(saveTimer);
-        releaseLock?.(); releaseLock = null;
+        releaseTab();
         if (quiz && !keepDraft) forget(quiz.id);
         quiz = null;
         dialog.close();
@@ -102,7 +167,7 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
                 <li>टाइल खींचें या टाइल चुनकर स्थान पर टैप करें। कीबोर्ड से Tab और Enter का उपयोग भी कर सकते हैं।</li>
                 <li>हर पूरी तरह सही उत्तर का एक अंक है। गलत उत्तर पर अंक नहीं कटेंगे।</li>
                 <li>आप जल्दी जमा कर सकते हैं। अंतिम प्रश्न या कुल समय समाप्त होने पर उत्तर अपने आप जमा होंगे।</li></ul>
-                <p class="practice-privacy">यह टैब खुला रखें और इंटरनेट से जुड़े रहें। टैब बंद करने से पहले उत्तर जमा होने की पुष्टि की प्रतीक्षा करें। परिणाम बाद में घोषित किए जाएँगे।</p>`
+                <p class="practice-privacy">यह टैब खुला रखें और इंटरनेट से जुड़े रहें। यदि टैब बंद हो जाए, तो उसी डिवाइस और उसी ब्राउज़र में फिर से लॉग इन करके “परीक्षा जारी रखें” चुनें। समय चलता रहेगा। उत्तर जमा होने की पुष्टि की प्रतीक्षा करें। परिणाम बाद में घोषित किए जाएँगे।</p>`
             : `<div class="practice-facts"><span><b>20</b> questions</span><span><b>${seconds} sec</b> per question</span><span><b>${minutes} min</b> total limit</span></div>
                 <ul><li>Your submission allowance is shown above. The timer starts only when you choose Start exam.</li>
                 <li>Choose Next to advance or skip. The next question appears automatically when its timer expires. No backward navigation or review.</li>
@@ -110,7 +175,7 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
                 <li>Drag tiles, or tap a tile and its destination. Tab and Enter also work. Reset clears only the current arrangement.</li>
                 <li>One point for each fully correct answer; no negative marking.</li>
                 <li>Submit early if ready. The last question timing out or the overall timer reaching zero triggers submission.</li></ul>
-                <p class="practice-privacy">Keep this tab open and stay connected to the internet. Wait for confirmation that your answers have been submitted before closing this tab. Results will be announced later.</p>`
+                <p class="practice-privacy">Keep this tab open and stay connected. If it closes, log in again in the same browser on the same device and choose Resume exam. The timer keeps running. Wait for submission confirmation before closing this tab. Results will be announced later.</p>`
         };
     }
     function introFrame() {
@@ -172,6 +237,7 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
             const data = await api('status');
             const { attempt, server_time } = data;
             if (version !== generation) return;
+            pruneRecovery();
             settings = {...data.exam,remaining_submissions:data.remaining_submissions};
             previousAttemptId=data.can_start_new ? attempt?.id : undefined;
             // A completed paper does not mean the allowance is exhausted: the next
@@ -201,7 +267,7 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
                 return;
             }
             issueId = resume ? attempt.id : crypto.randomUUID();
-            start.onclick = begin;
+            start.onclick = () => begin(resume);
         } catch (error) {
             if (version !== generation) return;
             get('practiceInfo').textContent = error.message;
@@ -210,13 +276,22 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
         }
         start.disabled = false;
     }
-    async function begin() {
+    async function begin(resume) {
         const version = generation;
         const medium = get('practiceMedium'), wasDisabled = medium.disabled;
         get('practiceStart').disabled = get('practiceClose').disabled = medium.disabled = true;
         try {
-            await ownTab();
-            session = ownerSession();
+            await ownTab(version);
+            if (generation !== version) return;
+            const store = await browserRecovery(issueId);
+            const saved = await store?.read();
+            if (generation !== version) return;
+            recovery = store;
+            session = ownerSession(saved);
+            // Commit before sending Start. A lost response can still leave a live attempt.
+            // Never overwrite a valid recovery copy with an unverified resume token.
+            if (!resume) await store?.write(session, null, settings.duration_ms);
+            if (generation !== version) return;
             const data = await api('start', { id: issueId, language, session, previous_attempt_id:previousAttemptId });
             if (generation !== version) return;
             const { attempt, questions } = data;
@@ -225,7 +300,7 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
                 step: data.step_ms, nextAt: attempt.next_at,
                 serverTime: data.server_time, localTime: Date.now(), tick: performance.now(),
                 submitting: false, locked: false };
-            restore();
+            restore(saved?.draft);
             renderFrame();
             dialog.scrollTop = 0;
             showQuestion();
@@ -234,6 +309,13 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
             if (quiz && !quiz.locked) scheduleSave();
         } catch (error) {
             if (generation !== version) return;
+            if (quiz) {
+                reset(true);
+                return open(language);
+            }
+            releaseTab();
+            // The instructions might predate a start in a different, now closed tab.
+            if (!resume && error.status === 409) return open(language);
             get('practiceInfo').textContent = error.message;
             medium.disabled = wasDisabled;
             get('practiceStart').disabled = get('practiceClose').disabled = false;
@@ -427,10 +509,12 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
     }
     function result(attempt, exhausted = false) {
         forget(attempt.id);
+        if (recovery) recovery.remove();
+        else browserRecovery(attempt.id).then(store=>store?.remove());
         try { sessionStorage.removeItem(sessionKey); } catch {}
         quiz=null;
         clearInterval(timer); clearTimeout(saveTimer);
-        releaseLock?.(); releaseLock=null;
+        releaseTab();
         onFinish();
         dialog.innerHTML=`<div class="practice-sheet practice-result">${brand}
             <p class="practice-label">Official examination</p><h2 id="practiceTitle"></h2>
