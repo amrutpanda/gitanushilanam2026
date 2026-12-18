@@ -13,7 +13,7 @@ const script = path.resolve(__dirname, '../js/official-exam.js');
             await context.route('**/*', r=>r.fulfill({contentType:'text/html',body:'<!doctype html><body></body>'}));
             let attempt, owner, starts = 0;
             const exam = {id:'main-quiz-r1',title:'Fixture',duration_ms:1200000,step_ms:60000};
-            const questions = Array.from({length:20},(_,i)=>({text:'Fixture '+i,options:['First','Second']}));
+            const questions = Array.from({length:20},(_,i)=>({text:'Fixture '+i,marks:i===0?2:1,options:['First','Second']}));
             await context.exposeFunction('post', (url,data)=>{
                 const server_time = Date.now();
                 if (url.endsWith('/status')) return {attempt,server_time,exam,remaining_submissions:1};
@@ -40,6 +40,7 @@ const script = path.resolve(__dirname, '../js/official-exam.js');
                 await p.goto('http://127.0.0.1:5500/');
                 await p.addScriptTag({path:script});
                 await p.evaluate(({exam,language})=>window.createOfficialExam(window.post,()=>{},()=> 'Test',exam,'fixture').open(language),{exam,language});
+                assert.match(await p.innerText('#practiceBody'),language==='hi'?/34 अंक/:/34 marks/);
                 await p.tap('#practiceStart');
                 return p;
             }
@@ -51,6 +52,7 @@ const script = path.resolve(__dirname, '../js/official-exam.js');
             await failed.close();
             const resumed = await open();
             await resumed.locator('#practiceOptions input').first().check();
+            assert.match(await resumed.innerText('#practiceKind'),language==='hi'?/2 अंक/:/2 marks/);
             await resumed.tap('#practiceNext');
             const second = await open();
             await second.waitForFunction(()=>document.querySelector('#practiceInfo')?.textContent.includes('another tab'));

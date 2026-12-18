@@ -81,7 +81,7 @@
         heading(parent,'Results & cutoff selection',entries.length+' results or approvals; '+graded.length+' graded. '+entries.filter(p=>p.conflict||p.needs_review).length+' need review.');
         if(values.length)parent.append(el('p','Mean '+(values.reduce((a,b)=>a+b,0)/values.length).toFixed(2)+' · Median '+((values[Math.floor((values.length-1)/2)]+values[Math.floor(values.length/2)])/2)+' · Highest '+values.at(-1)));
         const histogram=el('div',undefined,'cm-histogram'),counts=new Map();values.forEach(v=>counts.set(v,(counts.get(v)||0)+1));for(const [score,count] of counts){const bar=el('div',undefined,'cm-bar');const label=el('span',score+' marks'),fill=el('span',count);fill.style.width=(count/Math.max(...counts.values())*85)+'%';bar.append(label,fill);histogram.append(bar);}parent.append(histogram);
-        const controls=el('div',undefined,'cm-form');parent.append(controls);const maximum=field(controls,'Score scale (maximum marks)','number',d.cutoff?.maximum??graded[0]?.maximum??20),cut=field(controls,'Cutoff','number',d.cutoff?.threshold??0),slider=field(controls,'Explore cutoff','range',cut.value);cut.step=maximum.step='any';slider.min=0;slider.max=maximum.value;slider.step=0.5;
+        const controls=el('div',undefined,'cm-form');parent.append(controls);const maximum=field(controls,'Score scale (maximum marks)','number',d.cutoff?.maximum??graded[0]?.maximum??(round().id==='main-quiz-r1'?34:20)),cut=field(controls,'Cutoff','number',d.cutoff?.threshold??0),slider=field(controls,'Explore cutoff','range',cut.value);cut.step=maximum.step='any';slider.min=0;slider.max=maximum.value;slider.step=0.5;
         const estimate=el('p');controls.append(estimate);let selected=[];
         const update=()=>{slider.max=maximum.value;const threshold=Number(cut.value);selected=entries.filter(p=>(p.score!==null&&p.score>=threshold)||p.manual||p.offline);estimate.textContent=selected.length+' unique qualifiers · '+entries.filter(p=>p.score===threshold).length+' tied at cutoff · '+new Set(selected.map(p=>p.institution).filter(Boolean)).size+' schools · '+selected.filter(p=>p.jnv).length+' JNV · '+selected.filter(p=>p.source==='school').length+' school registrations. Pending/conflicting records must be resolved before saving.';};
         slider.oninput=()=>{cut.value=slider.value;update();};cut.oninput=()=>{slider.value=cut.value;update();};maximum.oninput=update;update();
@@ -135,7 +135,7 @@
                 if(action==='submit')return {success:true,server_time:now,attempt:{...attempt,status:'submitted',receipt:'preview-only'}};
                 throw Error('Unsupported preview action.');
             };
-            activePreview=window.createOfficialExam(previewPost,()=>{},()=> 'Organizer preview',{id:previewId,title:round().title,category:labels[group.value]},previewId);
+            activePreview=window.createOfficialExam(previewPost,()=>{},()=> 'Organizer preview',{id:previewId,round:round().id,title:round().title,category:labels[group.value]},previewId);
             await activePreview.open(language.value);
         }));
     }

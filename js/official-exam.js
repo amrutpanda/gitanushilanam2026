@@ -160,6 +160,7 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
             </label><select id="${id}"${disabled ? ' disabled' : ''}>${languages}</select>`;
     }
     function instructionsCopy() {
+        const weighted=exam.id==='main-quiz-r1'||exam.round==='main-quiz-r1';
         const hi=language==='hi', minutes=Math.round(settings.duration_ms/60000), seconds=Math.round(settings.step_ms/1000);
         return {
             welcome:name=>name ? (hi?'स्वागत है, ':'Welcome, ')+name+'!' : hi?'स्वागत है!':'Welcome!',
@@ -170,7 +171,7 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
                 <li>Next दबाकर आगे बढ़ें। प्रश्न का समय समाप्त होने पर अगला प्रश्न अपने आप आएगा। पिछले प्रश्न पर लौटना संभव नहीं है।</li>
                 <li>आगे बढ़ने पर केवल प्रश्न का टाइमर फिर शुरू होगा; कुल समय नहीं बढ़ेगा। पेज रिफ्रेश करने से समय नहीं बढ़ता।</li>
                 <li>टाइल खींचें या टाइल चुनकर स्थान पर टैप करें। कीबोर्ड से Tab और Enter का उपयोग भी कर सकते हैं।</li>
-                <li>हर पूरी तरह सही उत्तर का एक अंक है। गलत उत्तर पर अंक नहीं कटेंगे।</li>
+                <li>${weighted?'कुल 34 अंक। एक सही विकल्प और सही या गलत वाले प्रश्न का 1 अंक, एक से अधिक सही विकल्प वाले प्रश्न के 2 अंक, मिलान के 3 अंक और सही क्रम में लगाने के 4 अंक हैं। केवल पूरी तरह सही उत्तर पर अंक मिलेंगे।':'हर पूरी तरह सही उत्तर का एक अंक है।'} गलत उत्तर पर अंक नहीं कटेंगे।</li>
                 <li>आप जल्दी जमा कर सकते हैं। अंतिम प्रश्न या कुल समय समाप्त होने पर उत्तर अपने आप जमा होंगे।</li></ul>
                 <p class="practice-privacy">इसी टैब में रहें। टैब बंद हो जाए तो उसी ब्राउज़र में फिर से लॉग इन करें। समय चलता रहेगा। समय समाप्त होने के बाद उत्तर भेजने के लिए एक मिनट मिलता है। इस दौरान उत्तर बदले नहीं जा सकते। “Submission received” दिखने तक प्रतीक्षा करें।</p>`
             : `<div class="practice-facts"><span><b>20</b> questions</span><span><b>${seconds} sec</b> per question</span><span><b>${minutes} min</b> total limit</span></div>
@@ -178,7 +179,7 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
                 <li>Choose Next to advance or skip. The next question appears automatically when its timer expires. No backward navigation or review.</li>
                 <li>Next restarts only the question timer. It never deducts extra time from the overall timer. Refreshing does not restart either timer.</li>
                 <li>Drag tiles, or tap a tile and its destination. Tab and Enter also work. Reset clears only the current arrangement.</li>
-                <li>One point for each fully correct answer; no negative marking.</li>
+                <li>${weighted?'34 marks in total. Single-answer and true/false questions earn 1 mark each, multiple-answer questions 2, matching 3 and ordering 4. Only fully correct answers earn marks.':'One point for each fully correct answer.'} No negative marking.</li>
                 <li>Submit early if ready. The last question timing out or the overall timer reaching zero triggers submission.</li></ul>
                 <p class="practice-privacy">Stay connected. If this tab closes, sign in again in the same browser. The timer keeps running. Answers lock when time ends. The next minute is for sending them. Keep this tab open until you see “Submission received”. Results will be announced later.</p>`
         };
@@ -416,6 +417,7 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
         kind.lang = q.tiles ? quiz.language : 'en';
         kind.textContent = q.tiles ? window.quizTiles.label(quiz.language, q.kind)
             : q.multiple ? 'Multiple answers · Select all that apply' : 'Select one answer';
+        if (q.marks) kind.textContent += ' · ' + q.marks + (quiz.language==='hi'?' अंक':q.marks===1?' mark':' marks');
         const title = get('practiceQuestion'), group = get('practiceOptions');
         title.lang = group.lang = quiz.language;
         title.textContent = q.text;
