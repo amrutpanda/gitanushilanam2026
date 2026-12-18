@@ -20,7 +20,7 @@ const script = path.resolve(__dirname, '../js/official-exam.js');
                 if (url.endsWith('/submit')) {
                     assert.equal(data.session,owner);
                     assert.equal(data.answers[0],1);
-                    return {attempt:{...attempt,status:'submitted'}};
+                    return {attempt:{...attempt,status:'submitted',receipt:'test-receipt'}};
                 }
                 assert.ok(url.endsWith('/start'));
                 starts++;

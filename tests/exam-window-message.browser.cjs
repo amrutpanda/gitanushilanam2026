@@ -12,7 +12,7 @@ const script = process.env.EXAM_UI_SCRIPT || path.resolve(__dirname, '../js/offi
         await page.goto('http://127.0.0.1:5500/');
         await page.addScriptTag({ path: script });
         const now = Date.now(), future = now + 3600000;
-        const submitted = { id: 'previous-paper', status: 'submitted', language: 'en', result: 'pending_publication' };
+        const submitted = { id: 'previous-paper', status: 'submitted', receipt: 'fixture', language: 'en', result: 'pending_publication' };
         const base = { server_time: now, exam: { opens_at: future, closes_at: future + 86400000, duration_ms: 1200000, step_ms: 60000 }, remaining_submissions: 8, can_start_new: false, unavailable: 'This examination has not opened yet.' };
         async function show(data) {
             await page.evaluate(async data => {

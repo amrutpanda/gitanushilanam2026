@@ -93,7 +93,8 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
             }).catch(reject);
         });
     }
-    let quiz = null, generation = 0, timer, openingTimer, language, issueId, previousAttemptId;
+    let quiz = null, generation = 0, timer, openingTimer, retryTimer, language, issueId, previousAttemptId;
+    const confirmed = a => a?.status === 'submitted' && typeof a.receipt === 'string' && a.receipt.length > 0;
     const now = () => quiz.serverTime + Math.max(performance.now() - quiz.tick, Date.now() - quiz.localTime);
     const remaining = ms => {
         const seconds = Math.max(0, Math.ceil(ms / 1000));
@@ -132,13 +133,17 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
             quiz.nextAt = draft.nextAt;
             quiz.revision = draft.revision;
             quiz.locked = Boolean(draft.locked);
+            return true;
         } catch {}
     }
     function reset(keepDraft = false) {
         generation++;
         clearTimeout(openingTimer);
+        clearTimeout(retryTimer);
         clearInterval(timer);
         clearTimeout(saveTimer);
+        attemptedSlot = 0;
+        pendingSave = false;
         releaseTab();
         if (quiz && !keepDraft) forget(quiz.id);
         quiz = null;
@@ -167,7 +172,7 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
                 <li>टाइल खींचें या टाइल चुनकर स्थान पर टैप करें। कीबोर्ड से Tab और Enter का उपयोग भी कर सकते हैं।</li>
                 <li>हर पूरी तरह सही उत्तर का एक अंक है। गलत उत्तर पर अंक नहीं कटेंगे।</li>
                 <li>आप जल्दी जमा कर सकते हैं। अंतिम प्रश्न या कुल समय समाप्त होने पर उत्तर अपने आप जमा होंगे।</li></ul>
-                <p class="practice-privacy">यह टैब खुला रखें और इंटरनेट से जुड़े रहें। यदि टैब बंद हो जाए, तो उसी डिवाइस और उसी ब्राउज़र में फिर से लॉग इन करके “परीक्षा जारी रखें” चुनें। समय चलता रहेगा। उत्तर जमा होने की पुष्टि की प्रतीक्षा करें। परिणाम बाद में घोषित किए जाएँगे।</p>`
+                <p class="practice-privacy">इसी टैब में रहें। टैब बंद हो जाए तो उसी ब्राउज़र में फिर से लॉग इन करें। समय चलता रहेगा। समय समाप्त होने के बाद उत्तर भेजने के लिए एक मिनट मिलता है। इस दौरान उत्तर बदले नहीं जा सकते। “Submission received” दिखने तक प्रतीक्षा करें।</p>`
             : `<div class="practice-facts"><span><b>20</b> questions</span><span><b>${seconds} sec</b> per question</span><span><b>${minutes} min</b> total limit</span></div>
                 <ul><li>Your submission allowance is shown above. The timer starts only when you choose Start exam.</li>
                 <li>Choose Next to advance or skip. The next question appears automatically when its timer expires. No backward navigation or review.</li>
@@ -175,7 +180,7 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
                 <li>Drag tiles, or tap a tile and its destination. Tab and Enter also work. Reset clears only the current arrangement.</li>
                 <li>One point for each fully correct answer; no negative marking.</li>
                 <li>Submit early if ready. The last question timing out or the overall timer reaching zero triggers submission.</li></ul>
-                <p class="practice-privacy">Keep this tab open and stay connected. If it closes, log in again in the same browser on the same device and choose Resume exam. The timer keeps running. Wait for submission confirmation before closing this tab. Results will be announced later.</p>`
+                <p class="practice-privacy">Stay connected. If this tab closes, sign in again in the same browser. The timer keeps running. Answers lock when time ends. The next minute is for sending them. Keep this tab open until you see “Submission received”. Results will be announced later.</p>`
         };
     }
     function introFrame() {
@@ -218,11 +223,21 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
         get('practiceStart').textContent = resume ? copy.resume : copy.start;
         get('practiceClose').textContent = copy.close;
         const previous = get('practicePreviousSubmission');
-        previous.hidden = attempt?.status !== 'submitted';
+        previous.hidden = !confirmed(attempt);
         previous.textContent = previous.hidden ? '' : 'Your previous submission was received. Submissions remaining: ' + settings.remaining_submissions + '.';
         if (waiting) {
             get('practiceInfo').textContent = waiting;
             get('practiceInfo').classList.add('practice-opening');
+        } else if (attempt?.status === 'incomplete' && settings.recovery) {
+            const hi = language === 'hi', saved = settings.recovery === 'checkpoint';
+            const question = attempt.position + 1;
+            const time = remaining(attempt.deadline - Math.max(attempt.saved_at,attempt.started_at));
+            get('practiceStart').textContent = saved ? copy.resume : (hi?'फिर से शुरू करें':'Start again');
+            get('practiceInfo').textContent = saved
+                ? (hi ? `उत्तर जमा नहीं हुए। अंतिम सेव से प्रश्न ${question} पर फिर शुरू करें। शेष समय ${time}।`
+                      : `Submission unconfirmed. Resume from the last server save at question ${question} with ${time} left.`)
+                : (hi ? 'उत्तर जमा नहीं हुए और सर्वर पर सेव नहीं हुए। प्रश्न 1 से फिर शुरू करें।'
+                      : 'No submission or saved answers were received. You can start again from question 1.');
         } else if (attempt !== undefined) {
             get('practiceInfo').textContent = resume ? 'Your exam is in progress. The timer is still running.' : 'Category: ' + exam.category + ' · Submissions remaining: ' + settings.remaining_submissions;
         }
@@ -238,7 +253,8 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
             const { attempt, server_time } = data;
             if (version !== generation) return;
             pruneRecovery();
-            settings = {...data.exam,remaining_submissions:data.remaining_submissions};
+            settings = {...data.exam,remaining_submissions:data.remaining_submissions,recovery:data.recovery};
+            if (attempt?.status==='submitted' && !confirmed(attempt)) throw new Error('Submission could not be verified. Retry to check the server.');
             previousAttemptId=data.can_start_new ? attempt?.id : undefined;
             // A completed paper does not mean the allowance is exhausted: the next
             // attempt may simply be waiting for the exam window to open again.
@@ -250,14 +266,21 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
             if (version !== generation) return;
             const waiting = data.unavailable;
             const resume = attempt?.status === 'active';
-            if (resume) language = attempt.language;
-            medium.disabled = Boolean(resume);
+            if (resume || data.recovery) language = attempt.language;
+            medium.disabled = Boolean(resume || data.recovery==='checkpoint');
             medium.onchange = () => {
                 language = medium.value;
 
                 showInstructions(attempt, waiting);
             };
             showInstructions(attempt, waiting);
+            if (resume && server_time>=attempt.deadline) {
+                get('practiceInfo').textContent = 'Answering time has ended. You can retry sending answers already saved on this device.';
+                start.textContent = 'Retry sending answers';
+                openingTimer = setTimeout(()=>{
+                    if (generation===version && !quiz && !start.disabled) open(language);
+                },Math.max(250,attempt.deadline+attempt.delivery_ms-server_time+250));
+            }
             if (waiting) {
                 start.disabled = true;
                 // An open instructions page rechecks the Worker at opening time, without starting an attempt.
@@ -295,12 +318,26 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
             const data = await api('start', { id: issueId, language, session, previous_attempt_id:previousAttemptId });
             if (generation !== version) return;
             const { attempt, questions } = data;
-            if (attempt.status!=='active') { result(attempt); return; }
+            if (attempt.status!=='active') {
+                releaseTab();
+                return open(language);
+            }
             quiz = { ...attempt, questions, answers: data.answers,
                 step: data.step_ms, nextAt: attempt.next_at,
                 serverTime: data.server_time, localTime: Date.now(), tick: performance.now(),
                 submitting: false, locked: false };
-            restore(saved?.draft);
+            const restored = restore(saved?.draft);
+            if (now() >= quiz.deadline && !restored) {
+                // Do not submit a blank paper when the tab with the answers was lost.
+                const delay = Math.max(250,quiz.deadline+quiz.delivery_ms-now()+250);
+                quiz=null;
+                releaseTab();
+                clearTimeout(openingTimer);
+                get('practiceInfo').textContent='No local answers found. Waiting for the server to confirm the attempt…';
+                get('practiceClose').disabled=false;
+                openingTimer=setTimeout(()=>{ if (generation===version) open(language); },delay);
+                return;
+            }
             renderFrame();
             dialog.scrollTop = 0;
             showQuestion();
@@ -476,33 +513,60 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
         try {
             const data=await api('save',payload());
             if (quiz!==current || current.locked) return;
-            if (data.attempt.status==='submitted') { result(data.attempt); return; }
+            if (confirmed(data.attempt) && data.attempt.id===current.id) { result(data.attempt); return; }
+            if (data.attempt.status!=='active' || !data.attempt.saved_at) throw new Error('Save unconfirmed');
+            current.retrySave=false;
             current.saved_at=data.attempt.saved_at;
             current.deadline=data.attempt.deadline;
             remember();
             get('practiceNotice').textContent='Progress saved at '+new Date(data.attempt.saved_at).toLocaleTimeString()+'.';
         } catch(error) {
-            if (quiz===current && !current.locked) get('practiceNotice').textContent='Recovery save not confirmed. Your answers remain in this tab. Stay connected for submission.';
-        } finally { pendingSave=false; if(quiz===current && !current.locked) scheduleSave(); }
+            if (quiz===current && !current.locked) {
+                current.retrySave=!error.status || error.status>=500;
+                get('practiceNotice').textContent='Recovery save not confirmed. Your answers remain in this tab. Stay connected for submission.';
+            }
+        } finally {
+            if (quiz===current) {
+                pendingSave=false;
+                if (!current.locked) scheduleSave();
+            }
+        }
     }
     async function submit() {
         const current=quiz;
         if(!current || current.submitting) return;
+        clearTimeout(retryTimer);
         current.submitting=current.locked=true;
-        remember();
+        // All automatic and manual retries send the same frozen answers and revision.
+        current.finalPayload ??= payload();
         clearInterval(timer); clearTimeout(saveTimer);
         paintTime();
         get('practiceConfirm').hidden=true;
         get('practiceNext').disabled=get('practiceSubmit').disabled=get('practiceScroll').inert=true;
-        get('practiceNotice').textContent='Submitting your answers…';
+        get('practiceNotice').textContent='Waiting for server confirmation. Keep this tab open…';
         try {
-            const data=await api('submit',payload());
-            if(quiz===current) result(data.attempt);
+            const data=await api('submit',current.finalPayload);
+            if (quiz!==current) return;
+            if (data.attempt?.id!==current.id || !confirmed(data.attempt)) throw new Error('Missing submission receipt.');
+            result(data.attempt);
         } catch(error) {
             if(quiz!==current) return;
             current.submitting=false;
-            if(error.status===410 && error.data?.attempt) { result(error.data.attempt); return; }
-            get('practiceNotice').textContent=error.message+' Your submission is not confirmed. Retry in this tab.';
+            const left=current.deadline+(current.delivery_ms??60000)-now();
+            if(error.status===410 || left<=0) {
+                // A lost response may already have committed. Ask the server before
+                // offering recovery. Reopening instructions never starts an exam.
+                reset(true);
+                return open(language);
+            }
+            const retryable = !error.status || error.status===429 || error.status>=500;
+            if (retryable) {
+                current.retryDelay=Math.min(15000, (current.retryDelay||1000)*2);
+                retryTimer=setTimeout(()=>{ if(quiz===current) submit(); },Math.min(current.retryDelay,Math.max(250,left/2)));
+            }
+            get('practiceNotice').textContent=retryable
+                ? 'Submission not confirmed. Retrying automatically. Stay connected and keep this tab open.'
+                : error.message+' Submission not confirmed. Sign in again in this tab to check your attempt.';
             get('practiceSubmit').textContent='Retry submit';
             get('practiceSubmit').disabled=false;
         }
@@ -513,18 +577,19 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
         else browserRecovery(attempt.id).then(store=>store?.remove());
         try { sessionStorage.removeItem(sessionKey); } catch {}
         quiz=null;
-        clearInterval(timer); clearTimeout(saveTimer);
+        clearInterval(timer); clearTimeout(saveTimer); clearTimeout(retryTimer);
         releaseTab();
         onFinish();
         dialog.innerHTML=`<div class="practice-sheet practice-result">${brand}
             <p class="practice-label">Official examination</p><h2 id="practiceTitle"></h2>
             <p id="examResultMessage"></p>
             <div class="practice-actions"><button class="button secondary" id="practiceClose">Close</button></div></div>`;
-        get('practiceTitle').textContent=attempt.status==='submitted'?'Submission received':'Attempt incomplete';
-        get('examResultMessage').textContent=attempt.status==='submitted'
+        get('practiceTitle').textContent=exam.id.startsWith('preview-')?'Preview complete':confirmed(attempt)?'Submission received':'Attempt incomplete';
+        get('examResultMessage').textContent=exam.id.startsWith('preview-')?'No official submission was made.':confirmed(attempt)
             ? typeof attempt.result==='object' && attempt.result ? 'Published score: '+attempt.result.score+' / '+attempt.result.maximum
                 : 'Your answers have been received. Results will be published later.'
-            : 'The exam time has ended. Your last confirmed server save is retained for organizer review. A new attempt is not available.';
+            : (attempt.saved_at ? 'Your last confirmed answers are saved.' : 'No answers were saved on the server.')+
+                ' No submission was received. Contact the organizers for help.';
         if (attempt.status === 'submitted' && exhausted) get('examResultMessage').textContent += ' No submissions remaining.';
         get('practiceClose').onclick=()=>reset();
         get('practiceClose').focus();
@@ -538,5 +603,9 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
         card.append(choices);
     }
     document.addEventListener('visibilitychange', tick);
+    window.addEventListener('online',()=>{
+        if (quiz?.locked) submit();
+        else if (quiz?.retrySave && !pendingSave) checkpoint();
+    });
     return { attach, open, reset, running: () => Boolean(quiz) };
 };

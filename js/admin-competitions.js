@@ -132,7 +132,7 @@
                     return {success:true,server_time:now,step_ms:e.step_ms,attempt,questions:paper.questions,answers:paper.questions.map(q=>q.kind?Array(q.tiles.length).fill(0):q.multiple?[]:0)};
                 }
                 if(action==='save')return {success:true,server_time:now,attempt:{...attempt,saved_at:now}};
-                if(action==='submit')return {success:true,server_time:now,attempt:{...attempt,status:'submitted'}};
+                if(action==='submit')return {success:true,server_time:now,attempt:{...attempt,status:'submitted',receipt:'preview-only'}};
                 throw Error('Unsupported preview action.');
             };
             activePreview=window.createOfficialExam(previewPost,()=>{},()=> 'Organizer preview',{id:previewId,title:round().title,category:labels[group.value]},previewId);
