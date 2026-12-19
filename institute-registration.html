@@ -5,12 +5,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Institute Quiz Registration | Gitanushilanam 2026</title>
+    <title>Registration closed · Institute Quiz Registration | Gitanushilanam 2026</title>
     <meta name="robots" content="noindex, nofollow">
 
-    <link rel="stylesheet" href="css/registration.css?v=20261018-3">
+    <link rel="stylesheet" href="css/registration.css?v=20261219-closed">
     <link rel="stylesheet" href="css/institute-registration.css?v=20261122">
-    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
     <!-- Meta Pixel: page views only; no participant fields or advanced matching data. -->
     <script>
         !function(f,b,e,v,n,t,s)
@@ -52,8 +51,6 @@
                 </svg>
                 <span class="back-home-button-text">Back to website</span>
             </a>
-
-            <div class="open-badge">Registration Open</div>
         </div>
 
     </header>
@@ -62,51 +59,28 @@
          HERO
     ========================================================== -->
 
-    <section class="hero">
+    <main class="hero">
         <div class="hero-copy">
-            <div class="hero-tag">
-                <span class="dot"></span>
-                Registrations are now open
-            </div>
-
             <p class="hero-eyebrow">Gitanushilanam 2026</p>
-
-            <h1>
-                Learn the Gita.
-                <span>Live its wisdom.</span>
-            </h1>
-
-            <p class="hero-description">Register your students for the Bhagavad Gita Quiz, one at a time. Use your school’s email address and a different student or parent phone number for each registration.</p>
-
-            <p class="hero-description">Registration is open until <strong>14 December 2026, 11:59 PM IST</strong>. See the <a href="index.html#dates">updated event schedule</a> for confirmed dates and later-round announcements.</p>
-
-            <div class="hero-highlights" aria-label="Registration highlights">
-                <span>One student at a time</span>
-                <span>Shared school email</span>
-                <span>Quiz participation</span>
-            </div>
+            <h1>Registration <span>is closed.</span></h1>
+            <p class="hero-description">Students registered through this form can use the school email and the phone number provided for each student.</p>
         </div>
 
-        <div class="hero-competition-showcase" aria-label="Institute quiz participation">
+        <nav class="hero-competition-showcase" aria-labelledby="participant-links">
             <div class="showcase-heading">
-                <p>Learn together</p>
-                <h2>Your school. Your students. The Gita.</h2>
+                <p>Registered participants</p>
+                <h2 id="participant-links">Choose your quiz</h2>
             </div>
-
-            <div class="showcase-grid">
-                <div class="showcase-item showcase-quiz">
-                    <span class="showcase-icon" aria-hidden="true">Q</span>
-                    <strong>Gita Quiz</strong>
-                    <small>Selected for every student</small>
-                </div>
+            <div class="participant-links">
+                <a href="main-quiz.html">Main Quiz <span aria-hidden="true">↗</span></a>
+                <a href="sample-quiz.html">Sample Quiz <span aria-hidden="true">↗</span></a>
             </div>
-        </div>
-    </section>
+        </nav>
+    </main>
 
-    <!-- =========================================================
-         REGISTRATION FORM
-    ========================================================== -->
-
+    <!-- Keep the form and its scripts inactive while registration is closed. -->
+    <template id="registration-template">
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
     <main class="page">
 
         <div class="form-card">
@@ -495,7 +469,7 @@
 
     <script src="js/institute-registration.js?v=20261122"></script>
     <script src="js/registration.js?v=20261201-listed-locations"></script>
-
+    </template>
 </body>
 
 </html>
