@@ -149,6 +149,14 @@ function openResultModal({ type, title, message, participantName = "" }) {
 
 function closeResultModal() {
     registrationModal.classList.remove("is-visible");
+    if (registrationModal.classList.contains("is-success")) {
+        registrationModalName.textContent = "";
+        registrationEmailStatus.textContent = "";
+        if (instituteFlow) {
+            instituteFlow.lastSubmission = null;
+            document.getElementById("instituteLoginReminder").textContent = "";
+        }
+    }
     document.body.classList.remove("modal-open");
 
     setTimeout(() => {
@@ -252,8 +260,9 @@ registerAnotherButton.addEventListener("click", function () {
     clearStatus();
 
     setTimeout(() => {
-        document.getElementById("name").focus();
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        const nameField = document.getElementById("name");
+        nameField.focus({ preventScroll: true });
+        nameField.scrollIntoView({ behavior: "smooth", block: "center" });
     }, 260);
 });
 
@@ -274,8 +283,8 @@ retryRegistrationButton.addEventListener("click", function () {
 if (instituteFlow) {
     document.getElementById("retryInstituteEmail").addEventListener("click", () => {
         if (requestInFlight || !instituteFlow.lastSubmission) return;
-        closeResultModal();
         pendingRegistrationData = instituteFlow.lastSubmission;
+        closeResultModal();
         registrationPending = true;
         turnstileNeedsReset = false;
         showStatus("Your student is already registered. Complete security verification to retry the confirmation email.");
@@ -810,7 +819,7 @@ function validateParticipantAge() {
         }
     } else {
         participantGroupAgeInfo.textContent =
-            "Choose the participant's current class or college/adult category to see its allowed age range and competitions.";
+            "Select your group to see the age range and eligible competitions.";
     }
 
     if (ageInput.value && !ageInput.validity.valid) {
@@ -995,6 +1004,13 @@ window.onTurnstileError = function () {
    FORM UI RESET
 ========================================================= */
 
+function clearParticipant() {
+    form.reset();
+    if (instituteFlow) instituteFlow.restoreSchool();
+    resetFormUi();
+    setActiveProgressStep("personalInformation");
+}
+
 function resetFormUi() {
     phoneCountryCode.value = "+91";
     whatsappCountryCode.value = "+91";
@@ -1150,9 +1166,7 @@ async function sendRegistration(registrationData, token) {
         turnstileNeedsReset = false;
 
         if (instituteFlow) instituteFlow.rememberSchool();
-        form.reset();
-        if (instituteFlow) instituteFlow.restoreSchool();
-        resetFormUi();
+        clearParticipant();
         resetTurnstile();
         showSuccessModal(
             participantName,
@@ -1227,3 +1241,14 @@ form.addEventListener("submit", async function (event) {
 
 updateCompetitionsForParticipantGroup();
 loadCountries();
+
+// A shared device can restore a completed page from the browser's back/forward cache.
+window.addEventListener("pageshow", event => {
+    if (!event.persisted || requestInFlight) return;
+    registrationPending = false;
+    pendingRegistrationData = null;
+    if (!registrationModal.hidden) closeResultModal();
+    clearStatus();
+    clearParticipant();
+    resetTurnstile();
+});

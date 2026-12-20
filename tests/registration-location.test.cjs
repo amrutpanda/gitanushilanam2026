@@ -58,7 +58,7 @@ test('both registration forms remove country/state text inputs and load the revi
         assert.match(html, /id="country"[^>]*required/);
         assert.match(html, /id="state"[^>]*required/);
         assert(html.includes('id="countryHelp"') && html.includes('id="stateHelp"'));
-        assert(html.includes('registration.js?v=20261201-listed-locations'));
+        assert(html.includes('registration.js?v=20261220-repeat'));
     }
     assert(!source.includes('countryManual') && !source.includes('stateManual'));
 });
@@ -136,4 +136,15 @@ test('late city responses and a reset cannot restore an old location', async () 
     h.resetLocationFields();maharashtra.resolve([{name:'Pune'}]);await old;
     assert.equal(h.countrySelect.value,'');assert.deepEqual(values(h.stateSelect),['']);assert.deepEqual(values(h.citySelect),['']);
     assert.equal(h.cityManual.hidden,true);assert.equal(h.buildRegistrationData(),null);
+});
+
+test('both forms disable completion of previous participant fields and stay inert until initialized', () => {
+    for (const file of ['registration.html', 'institute-registration.html']) {
+        const html = fs.readFileSync(path.join(root, file), 'utf8');
+        assert.match(html, /<form id="competitionForm"[^>]*autocomplete="off"[^>]*inert/);
+        const fields = html.match(/<(?:input|select)\b[^>]*>/g).filter(tag => !tag.includes('type="checkbox"'));
+        assert.ok(fields.length > 10);
+        for (const field of fields) assert.match(field, /autocomplete="off"/);
+        assert.match(html, /src="js\/registration-window.js\?/);
+    }
 });

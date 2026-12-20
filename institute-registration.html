@@ -5,11 +5,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Registration closed · Institute Quiz Registration | Gitanushilanam 2026</title>
+    <title>Institute Quiz Registration | Gitanushilanam 2026</title>
     <meta name="robots" content="noindex, nofollow">
 
-    <link rel="stylesheet" href="css/registration.css?v=20261219-closed">
-    <link rel="stylesheet" href="css/institute-registration.css?v=20261122">
+    <link rel="stylesheet" href="css/registration.css?v=20261220-light">
+    <link rel="stylesheet" href="css/institute-registration.css?v=20261220-light">
     <!-- Meta Pixel: page views only; no participant fields or advanced matching data. -->
     <script>
         !function(f,b,e,v,n,t,s)
@@ -37,15 +37,15 @@
     <header class="topbar">
 
         <a class="brand brand-home-link" href="index.html" aria-label="Go to Gitanushilanam main page">
-            <img src="https://learngitalivegita.com/assets/v2/images/LGLG_logo.svg?v=TVm0R4k" alt="Learn Gita Live Gita" class="brand-logo">
+            <img src="assets/registration/lglg.png" alt="Learn Gita Live Gita" class="brand-logo">
             <div>
                 <h2>Gitanushilanam 2026</h2>
-                <p>Institute Quiz Registration</p>
+                <p>Learn Gita Live Gita</p>
             </div>
         </a>
 
         <div class="topbar-actions">
-            <a class="back-home-button" href="index.html">
+            <a class="back-home-button" href="index.html" aria-label="Back to website">
                 <svg class="back-home-icon" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M15 18l-6-6 6-6"></path>
                 </svg>
@@ -59,7 +59,7 @@
          HERO
     ========================================================== -->
 
-    <main class="hero">
+    <main id="registration-closed" class="hero" hidden>
         <div class="hero-copy">
             <p class="hero-eyebrow">Gitanushilanam 2026</p>
             <h1>Registration <span>is closed.</span></h1>
@@ -78,24 +78,18 @@
         </nav>
     </main>
 
-    <!-- Keep the form and its scripts inactive while registration is closed. -->
+    <p id="registration-check" role="status">Checking registration availability…</p>
+    <noscript>Enable JavaScript to check registration availability.</noscript>
     <template id="registration-template">
-    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
-    <main class="page">
-
-        <div class="form-card">
-
-            <div class="form-title">
-
-                <div>
-                    <h2>Register a student</h2>
-                    <p>Each submission saves one student. Add another after the confirmation.</p>
-                </div>
-
-                <div class="form-indicator">Registration Form</div>
-
+    <main id="registration-open" class="page">
+        <div class="intro">
+            <div class="window-info">
+                <span class="open-label">Registration open</span>
             </div>
-
+            <h1>School quiz <span>registration</span></h1>
+            <p>Register one student at a time. Use the same school email and a different student or parent phone number for each entry.</p>
+        </div>
+        <div class="form-card">
             <nav class="form-progress" aria-label="Registration sections">
                 <a class="form-progress-step is-active" href="#personalInformation" data-progress-step="personalInformation">
                     <span>01</span>
@@ -111,7 +105,8 @@
                 </a>
             </nav>
 
-            <form id="competitionForm">
+            <p id="form-loading" role="status">Loading registration…</p>
+            <form id="competitionForm" autocomplete="off" method="post" inert>
 
                 <!-- =================================================
                      SECTION 01 - PERSONAL INFORMATION
@@ -125,11 +120,11 @@
                         <div class="grid">
                             <div class="field">
                                 <label for="institutionOrganization">School / Institute name <span class="required">*</span></label>
-                                <input id="institutionOrganization" name="institutionOrganization" type="text" maxlength="200" placeholder="Enter school or institute name" required>
+                                <input autocomplete="off" id="institutionOrganization" name="institutionOrganization" type="text" maxlength="200" placeholder="Enter school or institute name" required>
                             </div>
                             <div class="field">
                                 <label for="email">School email address <span class="required">*</span></label>
-                                <input id="email" name="email" type="email" maxlength="254" placeholder="school@example.com" required>
+                                <input autocomplete="off" id="email" name="email" type="email" maxlength="254" placeholder="school@example.com" required>
                                 <span class="field-info">A separate confirmation for every student will be sent here.</span>
                             </div>
                         </div>
@@ -152,12 +147,12 @@
 
                         <div class="field">
                             <label for="name">Full Name <span class="required">*</span></label>
-                            <input id="name" name="name" type="text" placeholder="Enter your full name" required>
+                            <input autocomplete="off" id="name" name="name" type="text" placeholder="Enter your full name" required>
                         </div>
 
                         <div class="field">
                             <label for="gender">Gender <span class="required">*</span></label>
-                            <select id="gender" name="gender" required>
+                            <select autocomplete="off" id="gender" name="gender" required>
                                 <option value="">Select gender</option>
                                 <option value="male">Male</option>
                                 <option value="female">Female</option>
@@ -169,29 +164,29 @@
 
                         <div class="field">
                             <label for="age">Age <span class="required">*</span></label>
-                            <input id="age" name="age" type="number" min="3" max="120" placeholder="Enter participant age" aria-describedby="ageInfo participantGroupAgeInfo" required>
+                            <input autocomplete="off" id="age" name="age" type="number" min="3" max="120" placeholder="Enter participant age" aria-describedby="ageInfo participantGroupAgeInfo" required>
                             <span class="field-info" id="ageInfo">Enter the participant's current age. If registering a child, enter the child's age.</span>
                         </div>
 
                         <div class="field">
                             <label for="participantGroup">Participant Group <span class="required">*</span></label>
-                            <select id="participantGroup" name="participantGroup" aria-describedby="participantGroupAgeInfo" required>
+                            <select autocomplete="off" id="participantGroup" name="participantGroup" aria-describedby="participantGroupAgeInfo" required>
                                 <option value="">Select participant group</option>
                                 <option value="sub_junior">Sub-Junior (Class 3–5)</option>
                                 <option value="junior">Junior (Class 6–8)</option>
                                 <option value="senior">Senior (Class 9–12)</option>
                                 <option value="youth_adult">Youth / Adult (College / Adult)</option>
                             </select>
-                            <span class="field-info" id="participantGroupAgeInfo" aria-live="polite">Choose the participant's current class or college/adult category to see its allowed age range and competitions.</span>
+                            <span class="field-info" id="participantGroupAgeInfo" aria-live="polite">Select your group to see the age range and eligible competitions.</span>
                         </div>
 
                         <div class="field">
                             <label for="phone">Student / Parent phone number <span class="required">*</span></label>
                             <div class="phone-number-group">
-                                <select id="phoneCountryCode" class="country-code-select" aria-label="Phone country code">
+                                <select autocomplete="off" id="phoneCountryCode" class="country-code-select" aria-label="Phone country code">
                                     <option value="+91" selected>+91 India</option>
                                 </select>
-                                <input id="phone" name="phone" type="tel" placeholder="98765 43210" required>
+                                <input autocomplete="off" id="phone" name="phone" type="tel" placeholder="98765 43210" required>
                             </div>
                             <span class="field-info">Each student needs a different phone number. Remember this number and the school email for exam login.</span>
                         </div>
@@ -201,10 +196,10 @@
                             <label for="whatsapp">WhatsApp Number <span class="required">*</span></label>
 
                             <div class="phone-number-group">
-                                <select id="whatsappCountryCode" class="country-code-select" aria-label="WhatsApp country code">
+                                <select autocomplete="off" id="whatsappCountryCode" class="country-code-select" aria-label="WhatsApp country code">
                                     <option value="+91" selected>+91 India</option>
                                 </select>
-                                <input id="whatsapp" name="whatsapp" type="tel" placeholder="98765 43210" required>
+                                <input autocomplete="off" id="whatsapp" name="whatsapp" type="tel" placeholder="98765 43210" required>
                             </div>
 
                             <div class="same-number">
@@ -241,7 +236,7 @@
                         <div class="field">
                             <label for="country">Country <span class="required">*</span></label>
 
-                            <select id="country" name="country" aria-describedby="countryHelp" required>
+                            <select autocomplete="off" id="country" name="country" aria-describedby="countryHelp" required>
                                 <option value="">Loading countries...</option>
                             </select>
 
@@ -251,21 +246,21 @@
                         <div class="field">
                             <label for="state">State / Province <span class="required">*</span></label>
 
-                            <select id="state" name="state" aria-describedby="stateHelp" required disabled>
+                            <select autocomplete="off" id="state" name="state" aria-describedby="stateHelp" required disabled>
                                 <option value="">Select country first</option>
                             </select>
 
-                            <span class="field-info" id="stateHelp" aria-live="polite">Select your state / province from the list after choosing a country.</span>
+                            <span class="field-info" id="stateHelp" aria-live="polite">Choose a country first.</span>
                         </div>
 
                         <div class="field">
                             <label for="city">City <span class="required">*</span></label>
 
-                            <select id="city" name="city" required disabled>
+                            <select autocomplete="off" id="city" name="city" required disabled>
                                 <option value="">Select state first</option>
                             </select>
 
-                            <input class="location-manual-input" id="cityManual" type="text" placeholder="Enter your city" hidden>
+                            <input autocomplete="off" class="location-manual-input" id="cityManual" type="text" placeholder="Enter your city" hidden>
                             <span class="field-info">Cities will load after you select a state.</span>
                         </div>
 
@@ -276,7 +271,7 @@
                                 <span class="required">*</span>
                             </label>
 
-                            <select id="heardFrom" name="heardFrom" required>
+                            <select autocomplete="off" id="heardFrom" name="heardFrom" required>
                                 <option value="">Select an option</option>
                                 <option value="whatsapp">WhatsApp</option>
                                 <option value="instagram">Instagram</option>
@@ -386,7 +381,7 @@
                 <!-- TURNSTILE WRAPPER -->
 
                 <div class="turnstile-wrapper">
-                    <div class="cf-turnstile" data-sitekey="0x4AAAAAAE_c66rSIocTR0zk" data-theme="light" data-size="normal" data-action="registration" data-callback="onTurnstileSuccess" data-expired-callback="onTurnstileExpired" data-error-callback="onTurnstileError"></div>
+                    <div class="cf-turnstile" data-sitekey="0x4AAAAAAE_c66rSIocTR0zk" data-theme="light" data-size="flexible" data-action="registration" data-callback="onTurnstileSuccess" data-expired-callback="onTurnstileExpired" data-error-callback="onTurnstileError"></div>
                 </div>
 
                 <!-- =================================================
@@ -395,7 +390,7 @@
 
                 <div class="submit-area">
 
-                    <div class="secure-message">🔒 Registration information will be securely stored.</div>
+                    <div class="secure-message">Check your details before submitting.</div>
 
                     <button class="submit-button" type="submit">Register student →</button>
 
@@ -468,8 +463,10 @@
     ========================================================== -->
 
     <script src="js/institute-registration.js?v=20261122"></script>
-    <script src="js/registration.js?v=20261201-listed-locations"></script>
+    <script src="js/registration.js?v=20261220-repeat"></script>
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js"></script>
     </template>
+    <script src="js/registration-window.js?v=20261220-1" defer></script>
 </body>
 
 </html>
