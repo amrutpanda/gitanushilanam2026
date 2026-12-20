@@ -111,14 +111,36 @@
         parent.append(button('Export registration roster',async()=>{let offset=0,more=true,people=[];while(more){const d=await api('/participants',null,{source:'registration',offset:String(offset)});people.push(...d.people);more=d.more;offset+=40;}exportRows('competition-registrations',['participant','name','category','institution','state','city','email','phone'],people);}),button('Export published invitations',async()=>{if(!$('cmGroup').value)throw Error('Choose a group first.');const d=await api('/published-list');exportRows('approved-invitations',['participant','name','category','institution','state','city','email','phone','publication_id'],d.items);}));
         if(round().competition==='bhagavad_gita_quiz'){const f=form(parent,'Add an unregistered offline participant',()=>preview('offline-person',{name:name.value,category:group.value,institution:school.value,state:state.value,city:city.value,email:email.value,phone:phone.value},'offline:'+crypto.randomUUID()));const name=field(f,'Name'),school=field(f,'School / centre'),group=select(f,'Group',Object.entries(labels)),state=field(f,'State'),city=field(f,'City'),email=field(f,'Email','email'),phone=field(f,'Phone');name.required=school.required=true;submit(f);}
     }
+    function examDateTime(parent, title, timestamp) {
+        // Keep wall time in IST even when the organizer's computer uses another zone.
+        const ist = new Date(timestamp + 330 * 60000).toISOString();
+        const group = el('fieldset');
+        group.append(el('legend', title + ' (IST)'));
+        parent.append(group);
+        const day = field(group, 'Date', 'date', ist.slice(0, 10));
+        day.required = true;
+        function timePart(label, count, offset) {
+            const options = Array.from({length: count}, (_, i) => {
+                const value = String(i).padStart(2, '0');
+                return [value, value];
+            });
+            return select(group, label, options, ist.slice(offset, offset + 2));
+        }
+        const hour = timePart('Hour (24h)', 24, 11);
+        const minute = timePart('Minute', 60, 14);
+        const second = timePart('Second', 60, 17);
+        return () => Date.parse(`${day.value}T${hour.value}:${minute.value}:${second.value}+05:30`);
+    }
     async function examSetup(parent){if(round().mode!=='online'){heading(parent,'Online exam settings','This round uses manual or imported evaluations.');return;}
         const d=await snapshot('/summary'),e=d.exam;if(!e){heading(parent,'Exam not configured');return;}
         heading(parent,'Exam settings','Choose the opening and closing date/time in India Standard Time (IST). Changes apply to new starts immediately. Existing active papers retain their timer.');
-        const f=form(parent,'Window and timing',()=>preview('exam-settings',{opens_at:Date.parse(opens.value+'+05:30'),closes_at:Date.parse(closes.value+'+05:30'),duration_minutes:Number(duration.value),question_seconds:Number(step.value),enabled:enabled.checked}));
-        const ist=value=>new Date(value+19800000).toISOString().slice(0,19);
-        const opens=field(f,'Start date and time (IST)','datetime-local',ist(e.opens_at)),closes=field(f,'End date and time (IST)','datetime-local',ist(e.closes_at)),duration=field(f,'Total minutes','number',e.duration_ms/60000),step=field(f,'Seconds per question','number',e.step_ms/1000),enabled=check(f,'Allow exam starts',!!e.enabled);
-        for(const input of [opens,closes]){input.required=true;input.step=1;}
-        f.append(el('p','The end time is exclusive. To allow the whole of 20 December, choose 21 December at 00:00.'));submit(f);
+        const f=form(parent,'Window and timing',()=>preview('exam-settings',{opens_at:opensAt(),closes_at:closesAt(),duration_minutes:Number(duration.value),question_seconds:Number(step.value),enabled:enabled.checked}));
+        const dates=el('div',undefined,'cm-window-fields wide');
+        f.append(dates);
+        const opensAt=examDateTime(dates,'Start',e.opens_at), closesAt=examDateTime(dates,'End',e.closes_at);
+        f.append(el('p','To include a full day, set the end to 00:00:00 on the following day.','cm-window-hint wide'));
+        const duration=field(f,'Total minutes','number',e.duration_ms/60000),step=field(f,'Seconds per question','number',e.step_ms/1000),enabled=check(f,'Allow exam starts',!!e.enabled);
+        submit(f);
         const bank=el('div');parent.append(button('Show question banks',async()=>{const d=await snapshot('/banks');bank.replaceChildren();table(bank,['Version','Category','Questions','Source version'],d.items.map(b=>[b.version,labels[b.category],b.question_count,b.source_version]));}),bank);
         const group=select(parent,'Preview category',Object.entries(labels),$('cmGroup').value||'junior'),language=select(parent,'Preview language',[['en','English'],['hi','हिन्दी']]);
         parent.append(button('Preview a shuffled paper',async()=>{
