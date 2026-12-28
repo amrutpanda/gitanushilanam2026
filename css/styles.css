@@ -4906,5 +4906,5 @@ button, a {
 }
 .guide-legacy-anchor { scroll-margin-top: 110px; }
 
-/* Nine milestones remain a single horizontally scrollable timeline. */
-.date-rail { grid-template-columns: repeat(9, minmax(180px, 1fr)); }
+/* Keep all milestones in a single horizontally scrollable row. */
+.date-rail { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(180px, 1fr); }

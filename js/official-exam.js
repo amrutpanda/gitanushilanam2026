@@ -227,7 +227,15 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
         previous.hidden = !confirmed(attempt);
         previous.textContent = previous.hidden ? '' : 'Your previous submission was received. Submissions remaining: ' + settings.remaining_submissions + '.';
         if (waiting) {
-            get('practiceInfo').textContent = waiting;
+            // The shared December window does not apply to the rescheduled Sub Junior paper.
+            if (exam.id === 'main-quiz-r1' && waiting === 'The Sub Junior exam has been postponed.') {
+                get('practiceWindow').textContent = '';
+                get('practiceInfo').textContent = language === 'hi'
+                    ? 'सब जूनियर क्विज़ 3 जनवरी 2027 को होगी। समय की घोषणा अलग से की जाएगी।'
+                    : 'The Sub Junior Quiz is on 3 January 2027. We will announce the start time separately.';
+            } else {
+                get('practiceInfo').textContent = waiting;
+            }
             get('practiceInfo').classList.add('practice-opening');
         } else if (attempt?.status === 'incomplete' && settings.recovery) {
             const hi = language === 'hi', saved = settings.recovery === 'checkpoint';

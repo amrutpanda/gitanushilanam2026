@@ -65,8 +65,8 @@
             notice.setAttribute('aria-describedby', 'treasureHuntNoticeText');
             notice.innerHTML = `<div class="practice-sheet">
                 <p class="practice-label">Treasure Hunt examination</p>
-                <h2 id="treasureHuntNoticeTitle">Ready soon</h2>
-                <p id="treasureHuntNoticeText">The Treasure Hunt examination will be available soon. Please check back later.</p>
+                <h2 id="treasureHuntNoticeTitle"><time datetime="2027-01-03">3 January 2027</time></h2>
+                <p id="treasureHuntNoticeText">We will announce the start time separately.</p>
                 <div class="practice-actions"><button class="button" type="button" autofocus>Got it</button></div>
                 </div>`;
             notice.querySelector('button').onclick = () => notice.close();
@@ -82,7 +82,7 @@
             const participant=data.participant;
             $('submissionLogin').hidden=true;$('submissionAccount').hidden=false;
             $('participantName').textContent='Welcome, '+participant.name+'!';
-            const categories={junior:'Junior · Grades 6–8',senior:'Senior · Grades 9–12',youth_adult:'Youth / Adult',sub_junior:'Sub Junior · Postponed'};
+            const categories={junior:'Junior · Grades 6–8',senior:'Senior · Grades 9–12',youth_adult:'Youth / Adult',sub_junior:'Sub Junior · Grades 3–5'};
             $('participantContact').textContent=categories[participant.category]||'Category awaiting confirmation';
             $('competitionCards').replaceChildren();
             exam?.reset(true);
