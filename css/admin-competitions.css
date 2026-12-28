@@ -31,3 +31,25 @@
     .cm-window-fields label { font-size:14px }
     .cm-window-fields select { padding-inline:6px }
 }
+
+.competition-admin [hidden] { display:none !important; }
+.qualification-filters { align-items:end; margin:20px 0; }
+.qualification-filters .cm-check { flex:0 1 215px; padding:8px 0; }
+.qualification-grid .cm-table-wrap { max-height:68vh; }
+.qualification-grid table { border-collapse:separate; border-spacing:0; font-size:14px; }
+.qualification-grid :is(th,td):first-child { position:sticky; left:0; background:#fffdf8; z-index:1; min-width:175px; max-width:245px; overflow-wrap:anywhere; box-shadow:2px 0 5px #33295412; }
+.qualification-grid thead th { position:sticky; top:0; z-index:2; }
+.qualification-grid thead th:first-child { z-index:3; background:#f5ecda; }
+.qualification-grid th select { min-width:134px; margin-top:5px; padding:7px 6px; font-size:13px; }
+.qualification-grid small { display:block; color:#656579; margin-top:5px; }
+.qualification-grid button.cm-person { padding:0; border:0; background:none; color:#443b7d; text-decoration:underline; text-underline-offset:3px; text-align:left; overflow-wrap:anywhere; }
+.qualification-grid tr:hover td { background:#f8f6ef; }
+.cm-decision { display:inline-block; font:700 13px/1.4 'DM Sans',sans-serif; padding:4px 10px; border-radius:12px; white-space:nowrap; }
+.cm-decision.cm-qualified { background:#dcf4e6; color:#125333; }
+.cm-decision.cm-unsuccessful { background:#f9e7e2; color:#7c3b29; }
+.cm-decision.pending { background:#fcf0cb; color:#715014; }
+.cm-decision.na { color:#68697c; }
+@media(max-width:640px) {
+    .qualification-grid :is(th,td):first-child { min-width:110px; max-width:118px; padding:8px; }
+    .qualification-grid table { min-width:0; }
+}

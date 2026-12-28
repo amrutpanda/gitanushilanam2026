@@ -77,3 +77,33 @@
         margin: 14px 0;
     }
 }
+
+#submissionAccount { scroll-margin-top: 125px; }
+.quiz-heading .guide-eyebrow { margin-bottom: 8px; }
+.quiz-help h2 { font-size: 30px; }
+.submission-layout:has(.quiz-result) { grid-template-columns: minmax(0, 800px); justify-content: center; }
+.submission-layout:has(.quiz-result) > .guide-section { display: none; }
+.submission-page .quiz-result {
+    grid-column: 1 / -1;
+    --result-accent: #44316e;
+    --result-soft: #faf1df;
+    border-top: 5px solid #ce9337;
+    background: linear-gradient(165deg, var(--result-soft), #fffdf8 46%);
+    overflow-wrap: anywhere;
+}
+.submission-page .quiz-result.qualified { --result-accent: #105039; --result-soft: #e3f5e8; border-color: #82b89b; border-top-color: #c79437; }
+.submission-page .quiz-result > p { color: #30364d; line-height: 1.7; }
+.quiz-result h2 { text-wrap:balance; font: 800 clamp(24px,3vw,34px)/1.3 Manrope,sans-serif; color: var(--result-accent); margin-bottom: 16px; }
+.submission-page .quiz-result :is(.quiz-label,.quiz-greeting,.quiz-score,h3,strong,a) { color: var(--result-accent); font-weight: 700; }
+.submission-page .quiz-result.qualified .button { background:#105039; border-color:#105039; color:white; }
+.submission-page .quiz-result.qualified .button:hover { background:#083d2a; }
+.quiz-label { text-transform: uppercase; font-size: 12px; letter-spacing: .12em; }
+.quiz-result .button { margin: 0 12px 20px 0; }
+.quiz-score { display: inline-block; border: 1px solid currentColor; padding: 6px 14px; background: #fff; border-radius: 12px; }
+.quiz-schedule { background: var(--result-soft); border-left: 4px solid #c79437; border-radius: 0 14px 14px 0; padding: 18px 22px; margin: 22px 0; color: #143d31; }
+.quiz-schedule h3 { font: 800 16px/1.5 Manrope,sans-serif; margin-bottom: 6px; }
+.quiz-schedule strong { font-size: 21px; }
+.quiz-schedule ul { margin: 0; padding-left: 22px; }
+.quiz-instructions { white-space: pre-wrap; }
+.quiz-signature strong { display: block; }
+.quiz-result a { text-decoration: underline; text-underline-offset: 4px; }

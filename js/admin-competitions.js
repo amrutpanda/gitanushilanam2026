@@ -4,7 +4,7 @@
     const root=local?'http://127.0.0.1:8787':'https://gitanushilanam-portal.panda2amrut.workers.dev';
     const sessionKey=local?'gitanushilanam_local_competition_admin':'gitanushilanam_admin_session';
     const labels={sub_junior:'Sub Junior',junior:'Junior',senior:'Senior',youth_adult:'Youth / Adult'};
-    let token=sessionStorage.getItem(sessionKey)||'', rounds=[], view='summary', sequence=0, pending=null, activePreview=null;
+    let token=sessionStorage.getItem(sessionKey)||'', rounds=[], view=location.hash==='#qualifications'?'qualifications':'summary', sequence=0, pending=null, activePreview=null;
     const cache=new Map(), viewRoot=$('cmView');
     const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text??'');if(cls)n.className=cls;return n;};
     const date=v=>v?new Date(v).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST':'—';
@@ -19,6 +19,17 @@
     function form(parent,title,submit){const f=el('form',undefined,'cm-form');f.append(el('h3',title));f.onsubmit=run(async e=>{e.preventDefault();await submit();});parent.append(f);return f;}
     function submit(f,label='Preview change'){const b=el('button',label);b.type='submit';f.append(b);}
     function table(parent,head,rows){const wrap=el('div',undefined,'cm-table-wrap'),t=el('table'),tr=el('tr');head.forEach(h=>tr.append(el('th',h)));const th=el('thead');th.append(tr);t.append(th);const body=el('tbody');rows.forEach(row=>{const tr=el('tr');row.forEach(value=>{const td=el('td');td.append(value instanceof Node?value:document.createTextNode(String(value??'—')));tr.append(td);});body.append(tr);});t.append(body);wrap.append(t);parent.append(wrap);if(!rows.length)parent.append(el('p','No records match this selection.'));return t;}
+    const qualifications=window.createCompetitionQualifications({
+        api,el,button,field,select,check,table,date,labels,heading,
+        showDetails(person,items){
+            const body=$('cmDetailBody');
+            body.replaceChildren(el('p',[person.participant,labels[person.category],person.institution].filter(Boolean).join(' · ')));
+            $('cmDetailTitle').textContent=person.name;
+            if(items.length)qualifications.history(body,items);
+            else body.append(el('p','No rounds available for this participant.'));
+            $('cmDetail').showModal();
+        }
+    });
     function videoLink(video){if(!video?.link)return el('span',video?.revision?'Removed':'Not submitted');try{const url=new URL(video.link);if(!['http:','https:'].includes(url.protocol))return el('span','Invalid link');const a=el('a','View video ↗');a.href=url.href;a.target='_blank';a.rel='noopener noreferrer';return a;}catch{return el('span','Invalid link');}}
     function heading(parent,title,note){parent.append(el('h2',title));if(note)parent.append(el('p',note));}
     async function api(path,body,params={}){
@@ -51,16 +62,17 @@
         const source=select(filters,'Registration source',isVideo()?[['registration','Individual registrations']]:[['registration','Individual registrations'],['school','School Excel registrations'],['offline','Offline records']]);
         const search=field(filters,'Name, school or registration reference'),submission=isVideo()?select(filters,'Submission status',[['','All'],['submitted','Submitted'],['missing','Missing'],['removed','Removed']]):null;
         const tests=check(filters,'Include test accounts'),body=el('div');submit(filters,'Find participants');parent.append(body);let offset=0,generation=0;
-        const load=async()=>{const id=++generation;const d=await snapshot('/participants',{source:source.value,search:search.value,tests:tests.checked?'1':'0',submission:submission?.value||'',offset:String(offset)});if(id!==generation||!parent.isConnected)return;body.replaceChildren();
-            table(body,isVideo()?['Participant','Group','School','Video','Updated','Evaluation','Actions']:['Participant','Group','School','Exam status','Remaining','Latest score','Actions'],d.people.map(p=>{
+        const load=async()=>{const id=++generation;const d=await snapshot('/participants',{qualifications:'1',source:source.value,search:search.value,tests:tests.checked?'1':'0',submission:submission?.value||'',offset:String(offset)});if(id!==generation||!parent.isConnected)return;body.replaceChildren();
+            table(body,isVideo()?['Participant','Group','School','Video','Updated','Evaluation','Round result','Actions']:['Participant','Group','School','Exam status','Remaining','Latest score','Round result','Actions'],d.people.map(p=>{
                 const stale=p.evaluation && (!p.video?.link || p.evaluation.submission_revision!==p.video.revision);
                 const info=[p.name+(p.is_test?' (test)':''),labels[p.category],p.institution];
-                return [...info,...(isVideo()?[videoLink(p.video),date(p.video?.updated_at),stale?'Video changed — review required':p.evaluation?.score==null?'Pending':p.evaluation.score+' / '+p.evaluation.maximum]:[p.attempt?.status||'Not started',p.allowance.remaining_submissions,p.result?p.result.score+' / '+p.result.maximum:'—']),button('View / manage',()=>detail(p))];
+                return [...info,...(isVideo()?[videoLink(p.video),date(p.video?.updated_at),stale?'Video changed — review required':p.evaluation?.score==null?'Pending':p.evaluation.score+' / '+p.evaluation.maximum]:[p.attempt?.status||'Not started',p.allowance.remaining_submissions,p.result?p.result.score+' / '+p.result.maximum:'—']),qualifications.badge(round().id,p.qualifications?.[round().id]),button('View / manage',()=>detail(p))];
             }));const nav=el('div',undefined,'cm-actions'),prev=button('Previous',()=>{offset=Math.max(0,offset-40);return load();}),next=button('Next',()=>{offset+=40;return load();});prev.disabled=offset===0;next.disabled=!d.more;nav.append(prev,el('span','Records '+(offset+1)+'–'+(offset+d.people.length)),next);body.append(nav);
         };filters.onsubmit=run(e=>{e.preventDefault();offset=0;return load();});await load();
     }
     async function detail(p){const d=await api('/participant',null,{participant:p.participant}),body=$('cmDetailBody');body.replaceChildren();$('cmDetailTitle').textContent=d.person.name;
         body.append(el('p',p.participant+' · '+labels[p.category]+' · '+p.institution),el('p',p.email+' · '+p.phone));
+        qualifications.history(body,d.qualifications);
         if(isVideo()){const panel=el('section');heading(panel,'Current submission',d.video?'Revision '+d.video.revision+' · '+date(d.video.updated_at):'No video submitted yet.');panel.append(videoLink(d.video));body.append(panel);const history=el('div');let offset=0;const more=button('Load submission history',async()=>{const x=await api('/video-history',null,{participant:p.participant,offset:String(offset)});table(history,['Revision','Action','Video','Changed'],x.items.slice(0,30).map(v=>[v.revision,v.action,videoLink(v),date(v.changed_at)]));offset+=30;more.hidden=x.items.length<=30;more.textContent='Load older revisions';});body.append(more,history);}
         if(round().mode==='online'){
             const f=form(body,'Submission allowance',()=>preview('allowance',{remaining_submissions:Number(allowance.value),reopen_incomplete:reopen.checked},p.participant));const allowance=field(f,'Remaining submissions','number',p.allowance.remaining_submissions);allowance.min=0;allowance.max=1000;allowance.step=1;allowance.required=true;const reopen=check(f,'Reopen an expired / incomplete exam');submit(f);
@@ -87,8 +99,10 @@
         slider.oninput=()=>{cut.value=slider.value;update();};cut.oninput=()=>{slider.value=cut.value;update();};maximum.oninput=update;update();
         controls.append(button('Save cutoff draft',()=>preview('cutoff-draft',{category:$('cmGroup').value,threshold:Number(cut.value),maximum:Number(maximum.value)})),button('Confirm saved cutoff',()=>preview('cutoff-confirm',{category:$('cmGroup').value})),button('Publish confirmed list',()=>preview('cutoff-publish',{category:$('cmGroup').value})),button('Download draft selection',()=>exportRows('selection-draft',['participant','name','category','institution','state','score','maximum','method','manual','offline'],selected)));
         parent.append(el('p',d.cutoff?'Saved cutoff: '+d.cutoff.threshold+' / '+d.cutoff.maximum+' · '+d.cutoff.status:'No saved cutoff.'));
-        const pub=form(parent,'Participant announcement',()=>preview('publication',{published:visible.checked,instructions:instructions.value}));const visible=check(pub,'Show published qualifications to participants',!!round().published),instructions=field(pub,'Approved joining instructions','textarea',round().instructions);submit(pub);
-        table(parent,['Participant','Name','School','Score','Source','Review'],entries.map(p=>[p.participant,p.name,p.institution,p.score==null?'Pending':p.score+' / '+p.maximum,p.method,p.conflict?'Resolve overlap':p.needs_review?'Video changed':'']));
+        if(round().mode==='online')parent.append(el('p','Publishing a list makes qualification visible for that group. Saving the announcement below also releases or withholds online marks for the whole round.','cm-note'));
+        const pub=form(parent,'Participant announcement',()=>preview('publication',{published:visible.checked,instructions:instructions.value}));const visible=check(pub,round().mode==='online'?'Show published qualifications and release online marks':'Show published qualifications',!!d.visibility.published),instructions=field(pub,'Approved joining instructions','textarea',d.visibility.instructions);submit(pub);
+        if(round().mode==='online')parent.append(el('p','Online marks: '+(d.visibility.marks_visible?'Released':'Withheld'),'cm-muted'));
+        table(parent,['Participant','Name','School','Score','Source','Published result','Review'],entries.map(p=>[p.participant,p.name,p.institution,p.score==null?'Pending':p.score+' / '+p.maximum,p.method,qualifications.badge(round().id,p.qualifications?.[round().id]),p.conflict?'Resolve overlap':p.needs_review?'Video changed':'']));
         const analysis=el('div');parent.append(button('Load question analysis',async()=>{analysis.replaceChildren(el('p','Loading…'));let offset=0,more=true;const map=new Map();while(more){const x=await snapshot('/questions',{offset:String(offset)});for(const q of x.items){const key=q.bank_version+':'+q.question_id,old=map.get(key)||{...q,assigned:0,correct:0,incorrect:0,unanswered:0};for(const k of ['assigned','correct','incorrect','unanswered'])old[k]+=q[k];map.set(key,old);}more=x.more;offset+=20;}analysis.replaceChildren();table(analysis,['Bank / question','Assigned','Correct','Incorrect','Unanswered'],[...map.values()].map(q=>[q.bank_version+' / '+q.question_id,q.assigned,q.correct,q.incorrect,q.unanswered]));}),analysis);
     }
     async function imports(parent){heading(parent,'Import & export','Use participant references such as registration:123 or school:1000100001. Files contain no school Login IDs or answer keys.');
@@ -162,13 +176,13 @@
         }));
     }
     async function audit(parent){heading(parent,'Change history');let offset=0;const content=el('div');parent.append(content);const load=async()=>{const d=await api('/audit',null,{offset:String(offset)});table(content,['Time','Administrator','Action','Participant','Reason'],d.items.slice(0,40).map(a=>[date(a.created_at),a.admin_id,a.action,a.participant,a.reason]));offset+=40;more.hidden=d.items.length<=40;};const more=button('Load older changes',load);parent.append(more);await load();}
-    async function render(){const current=++sequence;viewRoot.replaceChildren();const panel=el('div');viewRoot.append(panel);status('Loading…');$('cmFetched').textContent='';document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.view===view)));
-        try{await ({summary:overview,participants,results,evaluation:participants,imports,exam:examSetup,audit}[view])(panel);if(sequence===current){status('');$('cmFetched').textContent='Viewed '+date(Date.now());}}catch(e){if(sequence===current)status(e.message,true);}
+    async function render(){const current=++sequence;$('cmRound').closest('label').hidden=view==='qualifications';viewRoot.replaceChildren();const panel=el('div');viewRoot.append(panel);status('Loading…');$('cmFetched').textContent='';document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.view===view)));
+        try{await ({summary:overview,qualifications:qualifications.dashboard,participants,results,evaluation:participants,imports,exam:examSetup,audit}[view])(panel);if(sequence===current){status('');$('cmFetched').textContent='Viewed '+date(Date.now());}}catch(e){if(sequence===current)status(e.message,true);}
     }
     async function login(){try{const d=await api('/session');rounds=d.rounds;$('cmRound').replaceChildren(...rounds.map(r=>{const o=el('option',r.title);o.value=r.id;return o;}));$('cmRound').value='main-quiz-r1';$('cmIdentity').textContent=d.admin.name||d.admin.email||'Super Admin';$('cmLocalLogin').hidden=true;$('cmWorkspace').hidden=false;sessionStorage.setItem(sessionKey,token);await render();}catch(e){status(e.message,true);if(!local&&!token)location.replace('admin-login.html');}}
     $('cmLocalLogin').onsubmit=run(async e=>{e.preventDefault();token=$('cmLocalToken').value.trim();$('cmLocalToken').value='';await login();});
     $('cmViews').onclick=run(async e=>{const b=e.target.closest('[data-view]');if(!b)return;view=b.dataset.view;await render();});
-    for(const id of ['cmRound','cmGroup'])$(id).onchange=run(async()=>{pending=null;cache.clear();$('cmDetail').close();$('cmConfirm').close();view='summary';await render();});
+    for(const id of ['cmRound','cmGroup'])$(id).onchange=run(async()=>{pending=null;cache.clear();$('cmDetail').close();$('cmConfirm').close();if(view!=='qualifications')view='summary';await render();});
     $('cmRefresh').onclick=run(async()=>{cache.clear();await render();});
     $('cmLogout').onclick=run(async()=>{const old=token;clearPrivate();if(!local){await fetch(root+'/api/admin/logout',{method:'POST',headers:{Authorization:'Bearer '+old}});location.replace('admin-login.html');}else status('Signed out.');});
     window.addEventListener('pagehide',()=>{cache.clear();pending=null;viewRoot.replaceChildren();$('cmDetailBody').replaceChildren();$('cmImpact').replaceChildren();});
