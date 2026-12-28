@@ -32,7 +32,7 @@ async function setup(browser,api,width=1280) {
     return page;
 }
 async function results(browser) {
-    let selected=1,marks=0,released=true;
+    let selected=1,absent=false,marks=0,released=true;
     const page=await setup(browser,(url,req)=>{
         if(url.pathname.endsWith('/login'))return {session_token:'fixture'};
         if(url.pathname.endsWith('/logout'))return {};
@@ -43,7 +43,7 @@ async function results(browser) {
         }
         if(url.pathname.endsWith('/profile'))return {
             participant:{reference:'registration:7',name:'Ananya',category:selected===null?'sub_junior':'junior'},exams:[round],
-            announcements:selected===null?[]:[{round:round.id,qualified:selected, ...(selected?{
+            announcements:selected===null?[]:[{round:round.id,qualified:selected,absent, ...(selected?{
                 instructions:'Private joining instructions',next_round:{window:'10 January 2027',update:'The exact date and timings will be posted on the website by 5 January 2027.',format:'Online via Zoom and a live quiz platform',device:'Laptop or mobile phone with a stable internet connection'}}:{})}]
         };
     });
@@ -57,7 +57,15 @@ async function results(browser) {
         await page.click('#submissionLoginForm button[type=submit]');
         await page.locator('#submissionAccount:visible').waitFor();
     }
+    async function checkHeading(text,color){
+        const heading=page.getByRole('heading',{name:text,exact:true});
+        assert.deepEqual(await heading.evaluate(el=>{
+            const style=getComputedStyle(el);
+            return [style.color,style.fontWeight];
+        }),[color,'800']);
+    }
     await login();
+    await checkHeading('Congratulations! You’ve qualified for Round 2. 🎉','rgb(16, 80, 57)');
     assert.equal(marks,0);
     assert.match(await page.locator('.qualified').innerText(),/10 January 2027/);
     assert.equal(await page.locator('dialog[open]').count(),0);
@@ -72,7 +80,10 @@ async function results(browser) {
     selected=0;
     await page.setViewportSize({width:390,height:844});
     await login();
+    await checkHeading('You have not qualified for Round 2 this time.','rgb(146, 35, 53)');
     const text=await page.locator('#submissionAccount').innerText();
+    assert.match(text,/Thank you for taking part in the quiz!/);
+    assert.match(text,/Thank you for the time and care/);
     assert.match(text,/try again next time/);
     assert.doesNotMatch(text,/January 2027|Private joining|30 \/ 34|cutoff/i);
     await show.click();
@@ -84,6 +95,19 @@ async function results(browser) {
     await show.click();
     await page.getByText('Marks are not available for your group yet.').waitFor();
     await page.click('#submissionLogout');
+    absent=true;
+    const beforeAbsence=marks;
+    await login();
+    await checkHeading('We missed you in Round 1!','rgb(163, 67, 6)');
+    const missed=await page.locator('#submissionAccount').innerText();
+    assert.match(missed,/Keep reading the Bhagavad Gita.*try again next time/);
+    assert.doesNotMatch(missed,/taking part|qualified|selected|marks|January 2027|cutoff/i);
+    assert.equal(await page.locator('.quiz-result button, #myQuizMarks').count(),0);
+    assert.equal(marks,beforeAbsence);
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await screenshot(page,'absent');
+    await page.click('#submissionLogout');
+    absent=false;
     selected=null;
     await login();
     assert.match(await page.locator('#submissionPageStatus').innerText(),/3 January 2027/);
@@ -133,8 +157,8 @@ async function dashboard(browser){
     const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox']});
     try {
         await results(browser);
-        await dashboard(browser);
+        if(!process.argv.includes('--results-only'))await dashboard(browser);
         assert.deepEqual(errors,[]);
-        console.log('Passed result messages, score controls, login shortcuts, combined filters, Excel and qualification details.');
+        console.log('Passed quiz result messages, score controls and login shortcuts.');
     } finally {await browser.close();}
 })().catch(e=>{console.error(e,errors);process.exitCode=1;});

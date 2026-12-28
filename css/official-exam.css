@@ -94,6 +94,8 @@
 .submission-page .quiz-result.qualified { --result-accent: #105039; --result-soft: #e3f5e8; border-color: #82b89b; border-top-color: #c79437; }
 .submission-page .quiz-result > p { color: #30364d; line-height: 1.7; }
 .quiz-result h2 { text-wrap:balance; font: 800 clamp(24px,3vw,34px)/1.3 Manrope,sans-serif; color: var(--result-accent); margin-bottom: 16px; }
+.quiz-result.encouragement h2 { color: #922335; }
+.quiz-result.absent h2 { color: #a34306; }
 .submission-page .quiz-result :is(.quiz-label,.quiz-greeting,.quiz-score,h3,strong,a) { color: var(--result-accent); font-weight: 700; }
 .submission-page .quiz-result.qualified .button { background:#105039; border-color:#105039; color:white; }
 .submission-page .quiz-result.qualified .button:hover { background:#083d2a; }

@@ -87,7 +87,8 @@
     function quizResult(announcement) {
         const card=document.createElement('article');
         const selected=announcement.qualified===1;
-        card.className='panel quiz-result '+(selected?'qualified':'encouragement');
+        const absent=!selected && announcement.absent===true;
+        card.className='panel quiz-result '+(selected?'qualified':absent?'absent':'encouragement');
         const add=(parent,tag,text,cls)=>{
             const node=document.createElement(tag);
             node.textContent=text;
@@ -96,39 +97,44 @@
             return node;
         };
         add(card,'p','Bhagavad Gita Quiz · Round 1','quiz-label');
-        const title=add(card,'h2',selected?'Congratulations! You’ve qualified for Round 2. 🎉':'Thank you for taking part in the quiz!');
+        const heading=selected?'Congratulations! You’ve qualified for Round 2. 🎉':
+            absent?'We missed you in Round 1!':'You have not qualified for Round 2 this time.';
+        const title=add(card,'h2',heading);
         title.id='quizResultHeading';
         card.setAttribute('aria-labelledby',title.id);
-        const reveal=add(card,'button','Show my marks','button secondary');
-        const score=add(card,'p','','quiz-score');
-        score.id='myQuizMarks';
-        score.hidden=true;
-        score.setAttribute('role','status');
-        reveal.type='button';
-        reveal.setAttribute('aria-controls',score.id);
-        reveal.setAttribute('aria-expanded','false');
-        reveal.onclick=async()=>{
-            if(!score.hidden) {
-                score.hidden=true;
-                score.textContent='';
-                reveal.textContent='Show my marks';
-                reveal.setAttribute('aria-expanded','false');
-                return;
-            }
-            reveal.disabled=true;
-            reveal.textContent='Loading marks…';
-            try {
-                const {result}=await post('/api/exams/'+quizId+'/marks');
-                score.textContent='Your marks: '+result.score+' / '+result.maximum;
-            } catch(error) {
-                score.textContent=error.message;
-            } finally {
-                score.hidden=false;
-                reveal.disabled=false;
-                reveal.textContent='Hide my marks';
-                reveal.setAttribute('aria-expanded','true');
-            }
-        };
+        if(!selected && !absent) add(card,'p','Thank you for taking part in the quiz!');
+        if(!absent) {
+            const reveal=add(card,'button','Show my marks','button secondary');
+            const score=add(card,'p','','quiz-score');
+            score.id='myQuizMarks';
+            score.hidden=true;
+            score.setAttribute('role','status');
+            reveal.type='button';
+            reveal.setAttribute('aria-controls',score.id);
+            reveal.setAttribute('aria-expanded','false');
+            reveal.onclick=async()=>{
+                if(!score.hidden) {
+                    score.hidden=true;
+                    score.textContent='';
+                    reveal.textContent='Show my marks';
+                    reveal.setAttribute('aria-expanded','false');
+                    return;
+                }
+                reveal.disabled=true;
+                reveal.textContent='Loading marks…';
+                try {
+                    const {result}=await post('/api/exams/'+quizId+'/marks');
+                    score.textContent='Your marks: '+result.score+' / '+result.maximum;
+                } catch(error) {
+                    score.textContent=error.message;
+                } finally {
+                    score.hidden=false;
+                    reveal.disabled=false;
+                    reveal.textContent='Hide my marks';
+                    reveal.setAttribute('aria-expanded','true');
+                }
+            };
+        }
         add(card,'p','Dear Participant, Hare Krishna! 🙏✨','quiz-greeting');
         if(selected) {
             add(card,'p','We truly appreciate your sincere interest in studying the Bhagavad Gita. It is a wonderful journey that shapes you into a special person. 📖🌟');
@@ -147,7 +153,7 @@
             add(card,'p','Kindly start preparing for the second round! 📚💪');
             add(card,'p','All the best for the next round! 🌟🙌');
         } else {
-            add(card,'p','Thank you for the time and care you put into the Gitanushilanam Quiz. You haven’t been selected for Round 2 this time, but every verse you’ve studied is something you can carry with you.');
+            if(!absent) add(card,'p','Thank you for the time and care you put into the Gitanushilanam Quiz. You haven’t been selected for Round 2 this time, but every verse you’ve studied is something you can carry with you.');
             add(card,'p','Keep reading the Bhagavad Gita. 📖 Try choosing a verse you love and thinking about how you can put it into practice this week. We hope you’ll join us and try again next time!');
         }
         const signature=add(card,'p','Warm regards,','quiz-signature');
