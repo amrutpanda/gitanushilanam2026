@@ -33,16 +33,27 @@
     function videoLink(video){if(!video?.link)return el('span',video?.revision?'Removed':'Not submitted');try{const url=new URL(video.link);if(!['http:','https:'].includes(url.protocol))return el('span','Invalid link');const a=el('a','View video ↗');a.href=url.href;a.target='_blank';a.rel='noopener noreferrer';return a;}catch{return el('span','Invalid link');}}
     function heading(parent,title,note){parent.append(el('h2',title));if(note)parent.append(el('p',note));}
     async function api(path,body,params={}){
-        const url=new URL(root+'/admin/api/competitions'+path);
+        const requestToken=token, url=new URL(root+'/admin/api/competitions'+path);
         if(!body)url.search=new URLSearchParams({round:$('cmRound').value,group:$('cmGroup').value,...params});
         const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
-        try{const response=await fetch(url,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:controller.signal});
-            const data=await response.json();if(response.status===401||response.status===403){clearPrivate();throw Error(data.message||'Super Admin access required.');}
+        try{const response=await fetch(url,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+requestToken,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:controller.signal});
+            const data=await response.json();
+            // A reply from a previous session must never reopen the workspace.
+            if(requestToken!==token)throw Error('Admin session changed.');
+            if(response.status===401||response.status===403){clearPrivate();throw Error(data.message||'Super Admin access required.');}
             if(!response.ok||!data.success)throw Error(data.message||'Request failed.');return data;
         }catch(e){if(e.name==='AbortError')throw Error('Request timed out. Retry to check the same change.');throw e;}finally{clearTimeout(timer);}
     }
     async function snapshot(path,params={}){const key=JSON.stringify([$('cmRound').value,$('cmGroup').value,path,params]);if(!cache.has(key))cache.set(key,await api(path,null,params));return cache.get(key);}
-    function clearPrivate(){sequence++;cache.clear();token='';sessionStorage.removeItem(sessionKey);viewRoot.replaceChildren();$('cmWorkspace').hidden=true;pending=null;$('cmDetail').close();$('cmConfirm').close();$('cmDetailBody').replaceChildren();$('cmImpact').replaceChildren();activePreview?.reset();activePreview=null;if(local)$('cmLocalLogin').hidden=false;}
+    function clearPrivate(){
+        sequence++;cache.clear();token='';sessionStorage.removeItem(sessionKey);
+        $('cmWorkspace').hidden=true;viewRoot.replaceChildren();pending=null;
+        $('cmIdentity').textContent=local?'Local preview':'Signed out';
+        $('cmDetail').close();$('cmConfirm').close();$('cmDetailBody').replaceChildren();$('cmImpact').replaceChildren();
+        $('cmDetailTitle').textContent='Participant';$('cmConfirmScope').textContent='';$('cmReason').value='';
+        activePreview?.reset();activePreview=null;
+        if(local){$('cmLocalToken').value='';$('cmLocalLogin').hidden=false;}
+    }
     async function preview(action,data={},participant){const input={action,round:$('cmRound').value,data,...(participant?{participant}:{})};const result=await api('/preview',input);pending={...input,revision:result.revision,preview_hash:result.preview_hash,request_id:crypto.randomUUID()};$('cmConfirmScope').textContent=round().title+' · '+(participant||labels[$('cmGroup').value]||'All groups');$('cmImpact').replaceChildren(el('h3','Before'),el('pre',JSON.stringify(result.before,null,2)),el('h3','After'),el('pre',JSON.stringify(result.after,null,2)));$('cmReason').value='';$('cmAgree').checked=false;$('cmConfirmStatus').textContent='';$('cmApply').disabled=false;$('cmConfirm').showModal();}
     $('cmApply').onclick=async()=>{if(!pending)return;if(!$('cmAgree').checked||!$('cmReason').value.trim()){$('cmConfirmStatus').textContent='Enter a reason and confirm the preview.';return;}
         const b=$('cmApply');b.disabled=true;try{pending.reason??=$('cmReason').value.trim();pending.confirm=true;await api('/apply',pending);pending=null;$('cmConfirm').close();$('cmDetail').close();cache.clear();await render();status('Change saved.');}catch(e){$('cmConfirmStatus').textContent=e.message+' You may retry this same change, or cancel and preview again.';}finally{b.disabled=false;}};
@@ -184,7 +195,27 @@
     $('cmViews').onclick=run(async e=>{const b=e.target.closest('[data-view]');if(!b)return;view=b.dataset.view;await render();});
     for(const id of ['cmRound','cmGroup'])$(id).onchange=run(async()=>{pending=null;cache.clear();$('cmDetail').close();$('cmConfirm').close();if(view!=='qualifications')view='summary';await render();});
     $('cmRefresh').onclick=run(async()=>{cache.clear();await render();});
-    $('cmLogout').onclick=run(async()=>{const old=token;clearPrivate();if(!local){await fetch(root+'/api/admin/logout',{method:'POST',headers:{Authorization:'Bearer '+old}});location.replace('admin-login.html');}else status('Signed out.');});
+    $('cmLogout').onclick=async()=>{
+        const old=token;
+        clearPrivate();
+        if(local){status('Signed out.');return;}
+        $('cmLogout').disabled=true;
+        status('Signing out…');
+        let timer;
+        try {
+            // Bound the wait for navigation while allowing the logout POST to finish.
+            if(old)await Promise.race([
+                fetch(root+'/api/admin/logout',{method:'POST',headers:{Authorization:'Bearer '+old},keepalive:true}),
+                new Promise(resolve=>{timer=setTimeout(resolve,3000);})
+            ]);
+        } catch(error) {
+            console.warn('Could not confirm server logout.',error);
+        } finally {
+            clearTimeout(timer);
+            location.replace('admin-login.html');
+        }
+    };
+    window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
     window.addEventListener('pagehide',()=>{cache.clear();pending=null;viewRoot.replaceChildren();$('cmDetailBody').replaceChildren();$('cmImpact').replaceChildren();});
     if(token)login();else if(local){$('cmLocalLogin').hidden=false;$('cmIdentity').textContent='Local preview';}else location.replace('admin-login.html');
 })();
