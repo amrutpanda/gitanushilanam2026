@@ -141,7 +141,7 @@
             const next=announcement.next_round;
             if(next) {
                 const schedule=add(card,'section','','quiz-schedule');
-                add(schedule,'h3','📅 Round 2 window');
+                add(schedule,'h3','📅 Round 2');
                 add(schedule,'strong',next.window);
                 add(schedule,'p',next.update);
                 add(schedule,'h3','💻 How to participate');

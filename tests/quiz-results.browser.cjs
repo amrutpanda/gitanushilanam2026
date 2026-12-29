@@ -44,7 +44,7 @@ async function results(browser) {
         if(url.pathname.endsWith('/profile'))return {
             participant:{reference:'registration:7',name:'Ananya',category:selected===null?'sub_junior':'junior'},exams:[round],
             announcements:selected===null?[]:[{round:round.id,qualified:selected,absent, ...(selected?{
-                instructions:'Private joining instructions',next_round:{window:'10 January 2027',update:'The exact date and timings will be posted on the website by 5 January 2027.',format:'Online via Zoom and a live quiz platform',device:'Laptop or mobile phone with a stable internet connection'}}:{})}]
+                instructions:'Private joining instructions',next_round:{window:'10 January 2027',update:'We will post the exact time here on 5 January 2027.',format:'Online via Zoom and a live quiz platform',device:'Laptop or mobile phone with a stable internet connection'}}:{})}]
         };
     });
     await page.goto(origin+'/index.html');
@@ -67,7 +67,10 @@ async function results(browser) {
     await login();
     await checkHeading('Congratulations! You’ve qualified for Round 2. 🎉','rgb(16, 80, 57)');
     assert.equal(marks,0);
-    assert.match(await page.locator('.qualified').innerText(),/10 January 2027/);
+    const schedule=page.locator('.qualified .quiz-schedule');
+    assert.equal(await schedule.locator('h3').first().innerText(),'📅 Round 2');
+    assert.equal(await schedule.locator('strong').innerText(),'10 January 2027');
+    assert.equal(await schedule.locator('p').innerText(),'We will post the exact time here on 5 January 2027.');
     assert.equal(await page.locator('dialog[open]').count(),0);
     const show=page.getByRole('button',{name:'Show my marks'});
     await show.click();
