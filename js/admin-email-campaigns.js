@@ -1,6 +1,12 @@
 (() => {
     const byId = id => document.getElementById(id);
     const audience = byId('emailAudience'), template = byId('emailTemplate');
+    const filters = { competition: byId('emailCompetition'), participant_group: byId('emailGroup'),
+        registration_type: byId('emailRegistrationType'), school: byId('emailSchool'),
+        qualification_round: byId('emailQualification') };
+    const qualificationHelp = byId('emailQualificationHelp');
+    let roundOptions;
+    const countButton = byId('countEmailRecipients'), countText = byId('emailRecipientCount');
     const previewPanel = byId('campaignPreview'), startButton = byId('startCampaign');
     const historyStatus = byId('campaignHistoryStatus');
     let draftId = null, requestId = null, signature = '', busy = false, timer = null;
@@ -10,18 +16,49 @@
         shloka_recitation:'Shloka Recitation', animated_bg_video:'Gita Reel Making', treasure_hunt:'Treasure Hunt'};
     const presets = {
         general:['Gitanushilanam 2026 Announcement','We have an update regarding your Gitanushilanam 2026 registration.\n\n[Write your announcement here.]\n\nYour registered competitions:\n{{competitions}}\n\nYour WhatsApp groups:\n{{whatsapp_links}}'],
-        quiz:['Bhagavad Gita Quiz — participant update','Bhagavad Gita Quiz Round 1 is scheduled for 18–19 December 2026. Exact opening and closing times will be announced. Round 2 and final dates are to be announced.\n\nStudy materials by participant group: https://gitanushilanam.net/quiz.html#syllabus\n\n[Add the exam instructions and login link here.]\n\nParticipant group: {{participant_group}}\nRegistered email: {{email}}\nRegistered phone: {{phone}}'],
+        subjuniorQuiz:['Sub-Junior Bhagavad Gita Quiz – Round 1 moved to 3 January 2027',`🙏 Hare Krishna, dear Sub-Junior participants!
+
+Round 1 of the Bhagavad Gita Quiz for Grades 3–5 will now take place on Sunday, 3 January 2027.
+
+Many of you asked for a simpler syllabus. We’ve prepared a new study booklet, Arjuna’s Chariot Quest, and moved the quiz to give you time to practise.
+
+Download the new booklet (PDF)
+https://gitanushilanam.net/materials/Arjunas-Chariot-Quest-Study-Booklet_261228_111229.pdf
+
+You can also find the booklet under Sub Junior on the quiz page
+https://gitanushilanam.net/quiz.html#materials-subjunior
+
+Read the nine lessons carefully and try the activities and practice questions as you go.
+
+We’ll share the exact time and instructions before the quiz. On quiz day, use your registered email address and phone number with the country code to log in here
+https://gitanushilanam.net/main-quiz.html
+
+Wishing you all the very best! 🌸
+
+Hare Krishna! 🙏
+Learn Gita Live Gita | Gitanushilanam 2026`],
+        quiz:['Bhagavad Gita Quiz — participant update','[Add the quiz date, time and instructions here.]\n\nStudy materials by participant group\nhttps://gitanushilanam.net/quiz.html#syllabus\n\nQuiz login\nhttps://gitanushilanam.net/main-quiz.html\n\nParticipant group: {{participant_group}}'],
         shloka:['Shloka Recitation — submit your video','Submit your Shloka Recitation Round 1 video by 16 December 2026, 11:59 PM IST.\n\nhttps://gitanushilanam.net/shloka-submission.html\n\nWe accept links from Google Drive, YouTube (including Shorts), Instagram, Facebook, Dropbox and OneDrive only. Keep your recitation accessible only to people with the link. On YouTube, choose Unlisted. For Google Drive, share the individual video file and select Anyone with the link and Viewer. Check that the link works without signing in. Log in with your registered email and phone number to save or replace your link before the deadline.'],
         reel:['Gita Reel Making — submit your video','Submit your Gita Reel Making video by 17 December 2026, 11:59 PM IST.\n\nhttps://gitanushilanam.net/reel-submission.html\n\nSupported links only: Google Drive (individual video files), YouTube, Instagram, Facebook, Dropbox and OneDrive. Other websites and Google Drive folders are not accepted. Anyone with your link must be able to view the video without requesting access. Make your video public before the submission deadline on 17 December 2026 at 11:59 PM IST, and keep it viewable until judging is complete. In Google Drive, set General access to Anyone with the link and choose Viewer. Log in with your registered email and phone number. You can replace your saved link before the deadline.'],
         treasure:['Treasure Hunt — participant update','Here is the latest Treasure Hunt update.\n\n[Add the instructions and relevant link here.]']
     };
-    function payload() { return {audience:audience.value,registration_ids:[...selectedRegistrationIds].sort((a,b)=>a-b),subject:emailSubject.value.trim(),message:emailMessage.value.trim()}; }
+    function filterValues() {
+        return Object.fromEntries(Object.entries(filters).map(([key, select]) => [key, select.value]));
+    }
+    function payload() {
+        const recipients = audience.value === 'filtered' ? {filters:filterValues()}
+            : {registration_ids:[...selectedRegistrationIds].sort((a,b)=>a-b)};
+        return {audience:audience.value,...recipients,subject:emailSubject.value.trim(),message:emailMessage.value.trim()};
+    }
+    function describeCount(c) {
+        return `${c.recipient_count.toLocaleString()} emails · ${c.unique_email_count.toLocaleString()} unique addresses`;
+    }
     function controls() {
-        const help = byId('schoolAudienceHelp');
-        help.hidden = !['jnv','non_jnv'].includes(audience.value);
-        help.textContent = audience.value === 'jnv'
-            ? 'Online registrations with a JNV, Navodaya or NVS school name. Excel imports are excluded.'
-            : 'Online registrations without a matching school name, including blank names. Excel imports are excluded.';
+        const filtered = audience.value === 'filtered';
+        byId('emailFilters').hidden = !filtered;
+        byId('manualEmailSelection').hidden = filtered;
+        byId('emailSelectedCount').hidden = filtered;
+        countButton.disabled = !isSuperAdmin || busy || !filtered;
         const current = JSON.stringify(payload());
         if (current !== signature) { signature=current; draftId=null; requestId=null; previewPanel.hidden=true; }
         sendEmailButton.disabled = !isSuperAdmin || busy || (audience.value==='selected' && !selectedRegistrationIds.size);
@@ -50,7 +87,7 @@
             showEmailStatus('Saving the audience and preparing your preview…');
             const result=await api('','POST',{...payload(),request_id:requestId});
             const detail=await api('/'+result.campaign_id);
-            if (source!==JSON.stringify(payload())) { showEmailStatus('Your message changed. Preview it again before sending.'); return; }
+            if (source!==JSON.stringify(payload())) { showEmailStatus('The audience or message changed. Preview it again before sending.'); return; }
             if (detail.preview_error || !detail.preview) throw new Error(detail.preview_error || 'Unable to preview this campaign.');
             draftId=result.campaign_id;
             showPreview(detail);
@@ -60,7 +97,8 @@
     }
     function showPreview(detail) {
         const c=detail.campaign;
-        byId('campaignPreviewCount').textContent=`${labels[c.audience] || c.audience}: ${c.recipient_count.toLocaleString()} participants · ${c.unique_email_count.toLocaleString()} unique email addresses.`;
+        byId('campaignPreviewCount').textContent=`${labels[c.audience] || c.audience} · ${describeCount(c)}`;
+        byId('previewAllowanceNote').textContent=`Check that ${c.recipient_count.toLocaleString()} emails are available today. Resend Free allows 100 emails per UTC day, including incoming mail. With the portal’s 100-email reserve, a new campaign this size needs ${(c.recipient_count+100).toLocaleString()} emails left in your monthly allowance.`;
         byId('campaignPreviewSubject').textContent='Sample subject: '+detail.preview.subject;
         byId('campaignPreviewFrame').srcdoc='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src https:; style-src \'unsafe-inline\'">'+detail.preview.html;
         previewPanel.hidden=false;
@@ -122,17 +160,75 @@
     }));
     byId('discardCampaignPreview').addEventListener('click',()=>{draftId=null;previewPanel.hidden=true;controls();});
     byId('refreshCampaigns').addEventListener('click',()=>action(()=>refresh(true)));
+    byId('reviewAllowance').addEventListener('click',()=>{
+        byId('campaignAllowance').open=true;
+        byId('campaignAllowanceRemaining').focus();
+    });
     byId('campaignAllowanceForm').addEventListener('submit',event=>{event.preventDefault();action(async()=>{
         await api('/allowance','POST',{remaining:Number(byId('campaignAllowanceRemaining').value),reset_date:byId('campaignAllowanceReset').value});
         showEmailStatus('Campaign allowance saved.','success');await refresh(true);
     });});
     byId('campaignPrevious').addEventListener('click',()=>action(()=>details(detailId,detailPage-1)));
     byId('campaignNext').addEventListener('click',()=>action(()=>details(detailId,detailPage+1)));
+    function audienceChanged() {
+        countText.textContent='';
+        showEmailStatus('');
+        controls();
+    }
+    async function updateRounds() {
+        const select=filters.qualification_round, competition=filters.competition.value;
+        select.replaceChildren(new Option('Any qualification status','all'));
+        select.disabled=true;
+        audienceChanged();
+        if (competition==='all') {
+            qualificationHelp.textContent='Choose a competition to filter by round.';
+            return;
+        }
+        qualificationHelp.textContent='Loading qualification options…';
+        try {
+            roundOptions ||= api('/rounds').then(data=>data.rounds);
+            const rounds=await roundOptions;
+            if (competition!==filters.competition.value) return;
+            select.replaceChildren(new Option('Any qualification status','all'));
+            for (const round of rounds.filter(r=>r.competition===competition)) {
+                select.add(new Option(round.label,round.id));
+            }
+            select.disabled=select.options.length===1;
+            qualificationHelp.textContent=select.disabled ? 'No rounds are configured for this competition.'
+                : 'Round filters use the latest published results for each group, including published manual and offline approvals. A saved draft keeps its original recipients.';
+        } catch {
+            roundOptions=null;
+            if (competition===filters.competition.value) qualificationHelp.textContent='Round filters could not load. Select the competition again to retry. No qualification filter is applied.';
+        }
+    }
+    countButton.addEventListener('click',()=>action(async()=>{
+        const source=filterValues();
+        countText.textContent='Counting…';
+        showEmailStatus('');
+        try {
+            const result=await api('/count','POST',{filters:source});
+            if (audience.value==='filtered' && JSON.stringify(source)===JSON.stringify(filterValues())) {
+                countText.textContent=describeCount(result);
+            }
+        } catch(error) { countText.textContent=''; throw error; }
+    }));
     template.addEventListener('change',()=>{
         const [subject,message]=presets[template.value];emailSubject.value=subject;
-        emailMessage.value='Hare Krishna {{name}},\n\n'+message+'\n\nWith regards,\nGitanushilanam Team';controls();
+        if (template.value==='subjuniorQuiz') {
+            audience.value='filtered';
+            filters.competition.value='bhagavad_gita_quiz';
+            filters.participant_group.value='sub_junior';
+            filters.registration_type.value='individual';
+            filters.school.value='all';
+            emailMessage.value=message;
+            updateRounds();
+        } else {
+            emailMessage.value='Hare Krishna {{name}},\n\n'+message+'\n\nWith regards,\nGitanushilanam Team';controls();
+        }
     });
-    [audience,emailSubject,emailMessage].forEach(e=>e.addEventListener('input',controls));
+    filters.competition.addEventListener('change',updateRounds);
+    [audience,filters.participant_group,filters.school,filters.registration_type,filters.qualification_round].forEach(e=>e.addEventListener('change',audienceChanged));
+    [emailSubject,emailMessage].forEach(e=>e.addEventListener('input',controls));
     document.addEventListener('email-selection-changed',controls);
     document.addEventListener('admin-session-ready',()=>{controls();if(isSuperAdmin)refresh(true).catch(e=>historyStatus.textContent=e.message);});
     document.addEventListener('visibilitychange',()=>{if(!document.hidden && isSuperAdmin)refresh().catch(e=>historyStatus.textContent=e.message);});

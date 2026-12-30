@@ -1,4 +1,11 @@
-.campaign-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.campaign-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.email-form .campaign-fields { align-items: start; }
+#campaignUsage { margin: 0; font-size: 14px; }
+.campaign-fields .field, .campaign-fields select, .email-form > * { min-width: 0; }
+#manualEmailSelection[hidden], #emailFilters[hidden] { display: none; }
+#emailFilters { padding: 16px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; }
+#emailFilters .campaign-note { font-size: 13px; margin: 12px 0; }
+#emailRecipientCount { font-size: 14px; color: #344054; }
 .campaign-allowance { margin-bottom: 20px; padding: 16px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; }
 .campaign-allowance summary { cursor: pointer; font-weight: 700; }
 .campaign-fields select { width: 100%; min-height: 46px; padding: 10px; border: 1px solid #b9c3d1; border-radius: 8px; background: #fff; color: #17213d; font: inherit; }

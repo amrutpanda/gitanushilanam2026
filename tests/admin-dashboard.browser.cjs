@@ -12,7 +12,7 @@ const staged = process.env.ADMIN_STAGED_DIR || site;
             page.on('pageerror', error => errors.push(error.message));
             await page.clock.install();
             await page.addInitScript(() => { if (window.top === window && location.origin === 'http://127.0.0.1:5500') sessionStorage.setItem('gitanushilanam_admin_session', 'mock-admin-session'); });
-            let version = 1;
+            let version = 1, counted, draft;
             await page.route('**/*', async route => {
                 const request = route.request(), url = new URL(request.url());
                 if (url.origin === 'http://127.0.0.1:8787') {
@@ -33,7 +33,22 @@ const staged = process.env.ADMIN_STAGED_DIR || site;
                         if (url.searchParams.get('search') === 'Concurrent') await new Promise(resolve => setTimeout(resolve, 70));
                     } else if (url.pathname.startsWith('/admin/api/registrations/')) version++;
                     else if (url.pathname === '/admin/api/school-registrations') data = { ...data, schools: [], students: [], total: 0, page_size: 30 };
-                    else if (url.pathname === '/admin/api/email-campaigns') data.campaigns = [];
+                    else if (url.pathname === '/admin/api/email-campaigns/rounds') {
+                        data.rounds=[
+                            {id:'main-quiz-r1',competition:'bhagavad_gita_quiz',label:'Qualified for Round 2'},
+                            {id:'quiz-r2',competition:'bhagavad_gita_quiz',label:'Qualified for Final interview'},
+                            {id:'shloka-r1',competition:'shloka_recitation',label:'Qualified for Round 2'}
+                        ];
+                    } else if (url.pathname === '/admin/api/email-campaigns/count') {
+                        counted=request.postDataJSON();
+                        data={...data,recipient_count:73,unique_email_count:73};
+                    } else if (url.pathname === '/admin/api/email-campaigns' && request.method() === 'POST') {
+                        draft=request.postDataJSON();
+                        data.campaign_id='draft';
+                    } else if (url.pathname === '/admin/api/email-campaigns/draft') {
+                        data.campaign={audience:'Bhagavad Gita Quiz · Sub-Junior · Individual · All schools',recipient_count:73,unique_email_count:73};
+                        data.preview={subject:draft.subject,html:'<p>Sample email</p>'};
+                    } else if (url.pathname === '/admin/api/email-campaigns') data.campaigns = [];
                     else if (url.pathname === '/admin/api/email-campaigns/usage') data.usage = { available: false, message: 'No allowance configured.' };
                     else if (url.pathname === '/admin/api/admins') data.admins = [];
                     else if (url.pathname === '/admin/api/audit-log') data.entries = [];
@@ -113,6 +128,57 @@ const staged = process.env.ADMIN_STAGED_DIR || site;
                     await loadRegistrations(1);
                 });
                 assert.equal(registrations(), beforeSchoolRead + 1, 'School edits must still invalidate snapshots');
+            }
+            assert.equal(await page.isVisible('#emailParticipants'),role==='super_admin');
+            if (role==='super_admin' && !auxiliaryFailure) {
+                const filters={competition:'bhagavad_gita_quiz',participant_group:'sub_junior',registration_type:'individual',school:'all',qualification_round:'all'};
+                assert.equal(calls.filter(c=>c.path.endsWith('/rounds')).length,0);
+                await page.selectOption('#emailTemplate','subjuniorQuiz');
+                assert.equal(await page.inputValue('#emailAudience'),'filtered');
+                assert.match(await page.inputValue('#emailMessage'),/Sunday, 3 January 2027/);
+                assert.match(await page.inputValue('#emailMessage'),/Arjunas-Chariot-Quest-Study-Booklet/);
+                await page.setViewportSize({width:390,height:844});
+                for (const select of await page.locator('#emailFilters select').all()) {
+                    const box=await select.boundingBox();
+                    assert.ok(box && box.x>=0 && box.x+box.width<=390,'Recipient filters must fit on mobile');
+                }
+                await page.click('#countEmailRecipients');
+                await page.locator('#emailRecipientCount').getByText(/73 emails/).waitFor();
+                assert.deepEqual(counted,{filters});
+                assert.equal(draft,undefined,'Count must not prepare a draft');
+                await page.setViewportSize({width:1440,height:900});
+                await page.click('#sendEmailButton');
+                await page.waitForSelector('#startCampaign:enabled');
+                assert.equal(draft.audience,'filtered');
+                assert.deepEqual(draft.filters,filters);
+                assert.equal(draft.registration_ids,undefined);
+                assert.match(await page.innerText('#campaignPreviewCount'),/Sub-Junior.*73 emails/);
+                assert.match(await page.innerText('#previewAllowanceNote'),/173 emails/);
+                await page.click('#reviewAllowance');
+                assert.ok(await page.isVisible('#campaignAllowanceRemaining'));
+                await page.selectOption('#emailQualification','main-quiz-r1');
+                assert.equal(await page.innerText('#emailRecipientCount'),'');
+                assert.equal(await page.isVisible('#campaignPreview'),false);
+                assert.ok(await page.isDisabled('#startCampaign'));
+                await page.selectOption('#emailGroup','junior');
+                await page.selectOption('#emailSchool','jnv');
+                await page.click('#countEmailRecipients');
+                await page.locator('#emailRecipientCount').getByText(/73 emails/).waitFor();
+                assert.deepEqual(counted.filters,{...filters,qualification_round:'main-quiz-r1',participant_group:'junior',school:'jnv'});
+                await page.selectOption('#emailCompetition','shloka_recitation');
+                assert.equal(await page.inputValue('#emailQualification'),'all');
+                assert.deepEqual(await page.locator('#emailQualification option').evaluateAll(options=>options.map(o=>o.value)),['all','shloka-r1']);
+                await page.selectOption('#emailQualification','shloka-r1');
+                await page.selectOption('#emailTemplate','general');
+                await page.selectOption('#emailTemplate','subjuniorQuiz');
+                assert.equal(await page.inputValue('#emailQualification'),'all');
+                assert.equal(calls.filter(c=>c.path.endsWith('/rounds')).length,1);
+                await page.selectOption('#emailCompetition','all');
+                assert.ok(await page.isDisabled('#emailQualification'));
+                await page.selectOption('#emailAudience','selected');
+                assert.equal(await page.isVisible('#emailFilters'),false);
+                assert.equal(await page.isVisible('#manualEmailSelection'),true);
+                assert.ok(!calls.some(c=>c.path.endsWith('/start')));
             }
             const beforeLeave = registrations();
             await page.evaluate(() => { dispatchEvent(new Event('pagehide')); });
