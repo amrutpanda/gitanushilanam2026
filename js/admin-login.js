@@ -8,6 +8,20 @@ const ADMIN_SESSION_STORAGE_KEY = "gitanushilanam_admin_session";
 const loginForm = document.getElementById("adminLoginForm");
 const loginButton = document.getElementById("loginButton");
 const loginStatus = document.getElementById("loginStatus");
+const judgeLogin = new URLSearchParams(location.search).get("judge") === "1";
+const previewJudge = judgeLogin && ["localhost", "127.0.0.1"].includes(location.hostname);
+if (judgeLogin) {
+    document.getElementById("loginTitle").textContent = "Judge sign in";
+    document.querySelector(".login-heading p:last-child").textContent = "Review Shloka Recitation and Gita Reel submissions.";
+    if (previewJudge) {
+        document.querySelector(".turnstile-wrapper").remove();
+        document.querySelector(".security-note").textContent = "Local preview · Use your test judge email and password.";
+    }
+}
+function openWorkspace(admin) {
+    location.replace(admin.role === "judge" || (judgeLogin && admin.role === "super_admin")
+        ? "admin-judge.html" : "admin.html");
+}
 
 let adminTurnstileToken = "";
 
@@ -72,7 +86,7 @@ async function checkExistingSession() {
         });
 
         if (response.ok) {
-            window.location.replace("admin.html");
+            openWorkspace((await response.json()).admin);
             return;
         }
 
@@ -89,7 +103,7 @@ loginForm.addEventListener("submit", async function (event) {
     const password = document.getElementById("adminPassword").value;
     const turnstileToken = adminTurnstileToken || getTurnstileTokenFromPage();
 
-    if (!turnstileToken) {
+    if (!previewJudge && !turnstileToken) {
         showLoginStatus("Please complete the security verification.", "error");
         return;
     }
@@ -98,7 +112,8 @@ loginForm.addEventListener("submit", async function (event) {
     showLoginStatus("Signing in...");
 
     try {
-        const response = await fetch(`${ADMIN_API_BASE_URL}/api/admin/login`, {
+        const endpoint = previewJudge ? "/api/preview/judge-login" : "/api/admin/login";
+        const response = await fetch(ADMIN_API_BASE_URL + endpoint, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json"
@@ -130,7 +145,7 @@ loginForm.addEventListener("submit", async function (event) {
 
         sessionStorage.setItem(ADMIN_SESSION_STORAGE_KEY, result.session_token);
         showLoginStatus("Login successful. Opening dashboard...", "success");
-        window.location.replace("admin.html");
+        openWorkspace(result.admin);
     } catch (error) {
         console.error("Admin login error:", error);
         showLoginStatus(

@@ -1,7 +1,8 @@
 // Official exam UI. Timer/rendering behavior follows sample-quiz.js; practice is unchanged.
 window.createOfficialExam = function createOfficialExam(post, onFinish, getName, exam, participant) {
+    const pictureQuiz = (exam.round || exam.id) === 'main-quiz-r1' && exam.group === 'sub_junior';
     const dialog = document.createElement('dialog');
-    dialog.className = 'practice';
+    dialog.className = pictureQuiz ? 'practice picture-quiz' : 'practice';
     dialog.setAttribute('aria-labelledby', 'practiceTitle');
     document.body.append(dialog);
     const brand = `<div class="practice-brand" lang="en">
@@ -160,7 +161,7 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
             </label><select id="${id}"${disabled ? ' disabled' : ''}>${languages}</select>`;
     }
     function instructionsCopy() {
-        const weighted=exam.id==='main-quiz-r1'||exam.round==='main-quiz-r1';
+        const weighted=!pictureQuiz && (exam.id==='main-quiz-r1'||exam.round==='main-quiz-r1');
         const hi=language==='hi', minutes=Math.round(settings.duration_ms/60000), seconds=Math.round(settings.step_ms/1000);
         return {
             welcome:name=>name ? (hi?'स्वागत है, ':'Welcome, ')+name+'!' : hi?'स्वागत है!':'Welcome!',
@@ -178,8 +179,8 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
                 <ul><li>Your submission allowance is shown above. The timer starts only when you choose Start exam.</li>
                 <li>Choose Next to advance or skip. The next question appears automatically when its timer expires. No backward navigation or review.</li>
                 <li>Next restarts only the question timer. It never deducts extra time from the overall timer. Refreshing does not restart either timer.</li>
-                <li>Drag tiles, or tap a tile and its destination. Tab and Enter also work. Reset clears only the current arrangement.</li>
-                <li>${weighted?'34 marks in total. Single-answer and true/false questions earn 1 mark each, multiple-answer questions 2, matching 3 and ordering 4. Only fully correct answers earn marks.':'One point for each fully correct answer.'} No negative marking.</li>
+                <li>${pictureQuiz?'Look at each picture, read the question and choose one of the four answers.':'Drag tiles, or tap a tile and its destination. Tab and Enter also work. Reset clears only the current arrangement.'}</li>
+                <li>${weighted?'34 marks in total. Single-answer and true/false questions earn 1 mark each, multiple-answer questions 2, matching 3 and ordering 4. Only fully correct answers earn marks.':pictureQuiz?'20 marks in total. You earn 1 mark for each correct answer.':'One point for each fully correct answer.'} No negative marking.</li>
                 <li>Submit early if ready. The last question timing out or the overall timer reaching zero triggers submission.</li></ul>
                 <p class="practice-privacy">Stay connected. If this tab closes, sign in again in the same browser. The timer keeps running. Answers lock when time ends. The next minute is for sending them. Keep this tab open until you see “Submission received”. Results will be announced later.</p>`
         };
@@ -188,7 +189,7 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
         dialog.innerHTML = `<div class="practice-sheet practice-intro">
             ${brand}<p class="practice-label" lang="en">Official examination</p>
             <h2 id="practiceTitle" tabindex="-1" autofocus></h2>
-            <div class="practice-medium official-language" lang="en">${languageChoice('practiceMedium', true)}</div>
+            ${pictureQuiz?'':`<div class="practice-medium official-language" lang="en">${languageChoice('practiceMedium', true)}</div>`}
             <div class="practice-heading"><h3 id="practiceHeading"></h3>
                 <p id="practiceInfo" role="status">Checking your attempts…</p></div>
             <p id="practiceWindow" class="field-help"></p>
@@ -216,7 +217,7 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
         get('practiceTitle').parentElement.lang = language;
         get('practiceTitle').textContent = copy.welcome(getName());
         get('practiceHeading').textContent = copy.heading;
-        get('practiceMedium').value = language;
+        if (!pictureQuiz) get('practiceMedium').value = language;
         get('practiceBody').innerHTML = copy.body;
         const date = ms => new Intl.DateTimeFormat('en-IN', {dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'}).format(ms);
         get('practiceWindow').textContent = settings.local_preview ? (language === 'hi' ? 'परीक्षा अभी उपलब्ध है' : 'Available now')
@@ -254,7 +255,7 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
     async function open(selected = 'en') {
         clearTimeout(openingTimer);
         const version = ++generation;
-        language = selected;
+        language = pictureQuiz ? 'en' : selected;
         introFrame();
         const start = get('practiceStart'), medium = get('practiceMedium');
         try {
@@ -276,12 +277,13 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
             const waiting = data.unavailable;
             const resume = attempt?.status === 'active';
             if (resume || data.recovery) language = attempt.language;
-            medium.disabled = Boolean(resume || data.recovery==='checkpoint');
-            medium.onchange = () => {
-                language = medium.value;
-
-                showInstructions(attempt, waiting);
-            };
+            if (medium) {
+                medium.disabled = Boolean(resume || data.recovery==='checkpoint');
+                medium.onchange = () => {
+                    language = medium.value;
+                    showInstructions(attempt, waiting);
+                };
+            }
             showInstructions(attempt, waiting);
             if (resume && server_time>=attempt.deadline) {
                 get('practiceInfo').textContent = 'Answering time has ended. You can retry sending answers already saved on this device.';
@@ -310,8 +312,9 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
     }
     async function begin(resume) {
         const version = generation;
-        const medium = get('practiceMedium'), wasDisabled = medium.disabled;
-        get('practiceStart').disabled = get('practiceClose').disabled = medium.disabled = true;
+        const medium = get('practiceMedium'), wasDisabled = medium?.disabled;
+        get('practiceStart').disabled = get('practiceClose').disabled = true;
+        if (medium) medium.disabled = true;
         try {
             await ownTab(version);
             if (generation !== version) return;
@@ -363,7 +366,7 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
             // The instructions might predate a start in a different, now closed tab.
             if (!resume && error.status === 409) return open(language);
             get('practiceInfo').textContent = error.message;
-            medium.disabled = wasDisabled;
+            if (medium) medium.disabled = wasDisabled;
             get('practiceStart').disabled = get('practiceClose').disabled = false;
         }
     }
@@ -417,6 +420,40 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
         // Only the question clock restarts. The Worker fixes the overall deadline at Start.
         quiz.nextAt = Math.min(quiz.deadline, Math.floor(at + quiz.step));
     }
+    function pictureFigure(question) {
+        const figure = document.createElement('figure');
+        figure.id = 'practiceFigure';
+        const labels = question.labels || {};
+        // Keep text in the document flow so it wraps at large type sizes and on small screens.
+        function row(position) {
+            const value = labels[position];
+            if (!value) return;
+            const line = document.createElement(position === 'bottom' ? 'figcaption' : 'div');
+            line.className = 'picture-' + position;
+            if (Array.isArray(value)) {
+                for (const text of value) {
+                    const part = document.createElement('span');
+                    part.textContent = text;
+                    line.append(part);
+                }
+            } else line.textContent = value;
+            figure.append(line);
+        }
+        row('top');
+        row('above');
+        const picture = document.createElement('img');
+        picture.id = 'practicePicture';
+        picture.src = question.picture;
+        picture.alt = question.description || '';
+        picture.width = 500;
+        picture.height = 200;
+        figure.append(picture);
+        row('below');
+        row('sequence');
+        row('bottom');
+        return figure;
+    }
+
     function showQuestion() {
         const index = quiz.position, q = quiz.questions[index];
         get('practiceStage').textContent = exam.title + ' · ' + (quiz.language === 'hi' ? 'Hindi' : 'English');
@@ -429,6 +466,8 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
         const title = get('practiceQuestion'), group = get('practiceOptions');
         title.lang = group.lang = quiz.language;
         title.textContent = q.text;
+        get('practiceFigure')?.remove();
+        if (q.picture) title.before(pictureFigure(q));
         group.replaceChildren();
         if (q.tiles) {
             const attempt = quiz;
@@ -607,9 +646,9 @@ window.createOfficialExam = function createOfficialExam(post, onFinish, getName,
     function attach(card) {
         const choices = document.createElement('div');
         choices.className = 'practice-launch official-launch';
-        choices.innerHTML = `<div class="official-language" lang="en">${languageChoice('practiceLanguage')}</div>
+        choices.innerHTML = `${pictureQuiz?'':`<div class="official-language" lang="en">${languageChoice('practiceLanguage')}</div>`}
             <button type="button" class="button" id="openOfficialExam">Open exam →</button>`;
-        choices.querySelector('button').onclick = () => open(choices.querySelector('select').value);
+        choices.querySelector('button').onclick = () => open(pictureQuiz ? 'en' : choices.querySelector('select').value);
         card.append(choices);
     }
     document.addEventListener('visibilitychange', tick);

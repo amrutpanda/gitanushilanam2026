@@ -239,6 +239,10 @@ async function loadSession() {
     }
 
     currentAdmin = result.admin;
+    if (currentAdmin.role === 'judge') {
+        location.replace('admin-judge.html');
+        return false;
+    }
     isSuperAdmin = result.admin.role === "super_admin";
 
     adminIdentity.textContent = result.admin.name

@@ -67,7 +67,7 @@ const participantGroups = {
         grade: "Class 3–5",
         minAge: 7,
         maxAge: 12,
-        competitions: ["bhagavad_gita_quiz", "shloka_recitation", "treasure_hunt"]
+        competitions: ["bhagavad_gita_quiz", "shloka_recitation"]
     },
 
     junior: {
@@ -933,7 +933,8 @@ function updateCompetitionsForParticipantGroup(clearSelection = true) {
         .join(", ");
 
     showParticipantGroupInfo(
-        `${participantGroup.label} (${participantGroup.grade}). Eligible competitions: ${eligibleNames}. Treasure Hunt is open to ages 10 and above.`,
+        `${participantGroup.label} (${participantGroup.grade}). Eligible competitions: ${eligibleNames}.` +
+            (participantGroup.competitions.includes("treasure_hunt") ? " Treasure Hunt is open to ages 10 and above." : ""),
         "ready"
     );
 }

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="referrer" content="no-referrer">
+    <title>Video judging | Gitanushilanam 2026</title>
+    <link rel="stylesheet" href="css/admin-judge.css?v=20270102-1">
+    <script src="js/admin-judge.js?v=20270102-1" defer></script>
+</head>
+<body>
+    <header><div class="wrap">
+        <div class="brand"><svg viewBox="0 0 44 38" width="36" height="32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M22 32C17 27 10 26 5 26V11c7 0 13 2 17 7 4-5 10-7 17-7v15c-5 0-12 1-17 6M22 18v14M1 16v14q12 0 21 5 9-5 21-5V16M22 2v7M13 4l3 6M31 4l-3 6"/></svg>Gitanushilanam 2026</div>
+        <nav><a href="admin-competitions.html" id="management" hidden>Competition Management</a><span id="identity"></span><button id="logout" hidden>Log out</button></nav>
+    </div></header>
+    <main class="wrap">
+        <div class="heading">
+            <div><h1>Video judging</h1><p>Open the submission, then enter one mark out of 100. Only a Super Admin can publish results.</p></div>
+            <button id="refresh" class="light" hidden>Refresh list</button>
+        </div>
+        <p id="notice" role="status">Checking your session…</p>
+        <section id="workspace" hidden>
+            <form id="filters">
+                <label>Competition and round
+                    <select id="round">
+                        <option value="shloka-r1">Shloka Recitation · Round 1</option>
+                        <option value="shloka-r2">Shloka Recitation · Round 2</option>
+                        <option value="shloka-final">Shloka Recitation · Final</option>
+                        <option value="reel-final">Gita Reel · Final</option>
+                    </select>
+                </label>
+                <label>Participant group
+                    <select id="group"><option value="">All groups</option><option value="sub_junior">Sub Junior</option><option value="junior">Junior</option><option value="senior">Senior</option><option value="youth_adult">Youth / Adult</option></select>
+                </label>
+                <label>Find a participant<input id="search" type="search" maxlength="120" placeholder="Name, school or registration ID"></label>
+                <button type="submit">Search</button>
+            </form>
+            <section class="panel" aria-label="Video submissions">
+                <div class="panelHead">
+                    <div><h2 id="listTitle">Submissions</h2><p id="progress"></p></div>
+                    <div id="filtersStatus" role="group" aria-label="Evaluation status">
+                        <button data-state="all" aria-pressed="true">All <span></span></button>
+                        <button data-state="pending" aria-pressed="false">Pending <span></span></button>
+                        <button data-state="graded" aria-pressed="false">Scored <span></span></button>
+                        <button data-state="changed" aria-pressed="false">Video changed <span></span></button>
+                    </div>
+                </div>
+                <div class="columns" aria-hidden="true"><span>Participant</span><span>Submission</span><span>Status</span><span>Marks out of 100</span></div>
+                <div id="entries"></div>
+                <div id="paging" hidden><button id="prev" class="light">Previous</button><span id="page"></span><button id="next" class="light">Next</button></div>
+            </section>
+            <p class="footnote">Both judges share the same mark for each round. Blank means pending. A saved zero counts as scored.</p>
+        </section>
+    </main>
+    <dialog id="replace" aria-labelledby="question">
+        <h2 id="question">Replace this mark?</h2><p id="change"></p>
+        <form method="dialog"><button class="light" value="cancel" autofocus>Cancel</button><button value="confirm">Replace mark</button></form>
+    </dialog>
+</body>
+</html>

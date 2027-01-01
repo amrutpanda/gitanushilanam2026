@@ -109,3 +109,82 @@
 .quiz-instructions { white-space: pre-wrap; }
 .quiz-signature strong { display: block; }
 .quiz-result a { text-decoration: underline; text-underline-offset: 4px; }
+
+/* Labels share the width of the drawing, with their own space clear of the arrows. */
+.picture-quiz #practiceFigure {
+    box-sizing: border-box;
+    width: min(100%, 520px);
+    margin: 0 auto 16px;
+    padding: 9px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+    border: 1px solid #e5d8b7;
+    border-radius: 16px;
+    background: white;
+    color: #26365e;
+    text-align: center;
+    font: 700 16px/1.32 "DM Sans", system-ui, sans-serif;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+}
+.picture-quiz #practicePicture { display: block; width: 100%; height: auto; }
+.picture-quiz :is(.picture-top, .picture-bottom) {
+    padding: 7px 10px;
+    border-radius: 9px;
+    background: #fff3ca;
+    color: #533613;
+}
+.picture-quiz :is(.picture-above, .picture-below) {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    align-items: center;
+    gap: 5px;
+    white-space: pre-line;
+}
+.picture-quiz .picture-below { color: #106349; }
+.picture-quiz .picture-sequence {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 6px;
+    font-size: .92em;
+}
+.picture-quiz .picture-sequence span:not(:last-child)::after { content: " →"; }
+.picture-quiz .picture-sequence span:last-child { color: #982032; }
+@media (min-width: 900px) {
+    .picture-quiz:has(#practiceFigure) { width: min(1110px, 96vw); }
+    .picture-quiz .practice-scroll:has(#practiceFigure) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-rows: auto auto auto;
+        column-gap: 26px;
+        align-content: safe center;
+        align-items: center;
+    }
+    .picture-quiz #practiceFigure { grid-area: 1 / 1 / 4 / 2; margin: 0 auto; }
+    .picture-quiz #practiceKind { justify-self: start; }
+}
+.picture-quiz .practice-scroll { padding-block: 14px; }
+.picture-quiz #practiceQuestion { font-size: 19px; line-height: 1.35; margin-bottom: 12px; }
+.picture-quiz #practiceOptions { gap: 7px; }
+.picture-quiz #practiceOptions label { min-height: 46px; padding-block: 9px; line-height: 1.35; }
+@media (max-width: 600px) {
+    .picture-quiz .practice-scroll { padding: 12px 16px; }
+    .picture-quiz #practiceFigure { font-size: clamp(13px, 3.6vw, 15px); padding: 6px; gap: 5px; }
+    .picture-quiz :is(.picture-top, .picture-bottom) { padding: 5px; }
+    .picture-quiz #practiceQuestion { font-size: 17px; }
+    .picture-quiz #practiceOptions label { font-size: 15px; padding: 8px 10px; }
+}
+
+.submission-layout:has(.round-results) { grid-template-columns: minmax(0,800px); justify-content: center; }
+.submission-layout:has(.round-results) > .guide-section { display:none; }
+.submission-page .round-results { grid-column: 1 / -1; padding: 0 22px; }
+.round-results summary { padding: 16px 0; font: 800 19px/1.45 Manrope,sans-serif; color: var(--indigo); cursor:pointer; }
+.round-detail { border-top: 1px solid var(--line); }
+.round-detail summary { font-size: 16px; }
+.round-detail .round-pass, .round-detail .round-miss { font-size: 19px; font-weight: 800; color: #105039; }
+.round-detail .round-miss { color: #922335; }
+.round-detail > .button { margin: 0 12px 16px 0; }
+.round-detail > .quiz-result { margin-bottom: 18px; }

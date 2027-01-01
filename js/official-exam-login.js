@@ -5,8 +5,8 @@
     const quizId='main-quiz-r1';
     const resultsOnly=document.body.dataset.officialExam===quizId && new URLSearchParams(location.search).get('view')==='result';
     if(resultsOnly) {
-        document.title='Quiz Result · Round 1 | Gitanushilanam 2026';
-        document.querySelector('.guide-breadcrumb span:last-child').textContent='Round 1 result';
+        document.title='Competition results | Gitanushilanam 2026';
+        document.querySelector('.guide-breadcrumb span:last-child').textContent='Competition results';
         for(const node of document.querySelectorAll('.guide-switcher,.guide-hero,[aria-labelledby="examGuide"]')) node.hidden=true;
         for(const node of document.querySelectorAll('.quiz-heading,.quiz-help')) node.hidden=false;
         $('retrySubmissionLoad').textContent='Retry loading result';
@@ -84,18 +84,88 @@
         }
         notice.showModal();
     }
+    const add=(parent,tag,text,cls)=>{
+        const node=document.createElement(tag);
+        node.textContent=text;
+        if(cls)node.className=cls;
+        parent.append(node);
+        return node;
+    };
+    function addMarks(card,round) {
+        const reveal=add(card,'button','Show my marks','button secondary');
+        const score=add(card,'p','','quiz-score');
+        score.id=round===quizId?'myQuizMarks':'marks-'+round;
+        score.hidden=true;
+        score.setAttribute('role','status');
+        reveal.type='button';
+        reveal.setAttribute('aria-controls',score.id);
+        reveal.setAttribute('aria-expanded','false');
+        reveal.onclick=async()=>{
+            if(!score.hidden) {
+                score.hidden=true;
+                score.textContent='';
+                reveal.textContent='Show my marks';
+                reveal.setAttribute('aria-expanded','false');
+                return;
+            }
+            reveal.disabled=true;
+            reveal.textContent='Loading marks…';
+            try {
+                const {result}=await post('/api/exams/'+round+'/marks');
+                score.textContent='Your marks: '+result.score+' / '+result.maximum;
+            } catch(error) {
+                score.textContent=error.message;
+            } finally {
+                score.hidden=false;
+                reveal.disabled=false;
+                reveal.textContent='Hide my marks';
+                reveal.setAttribute('aria-expanded','true');
+            }
+        };
+    }
+
+    const resultGroups=[
+        ['bhagavad_gita_quiz','Bhagavad Gita Quiz',['main-quiz-r1','quiz-r2','quiz-final']],
+        ['shloka_recitation','Shloka Recitation',['shloka-r1','shloka-r2','shloka-final']],
+        ['animated_bg_video','Gita Reel',['reel-final']],
+        ['treasure_hunt','Treasure Hunt',['treasure-hunt']]
+    ];
+    function addRoundResults(data,quiz){
+        const list=$('competitionCards');
+        const results=new Map((data.announcements||[]).map(r=>[r.round,r]));
+        const groups=resultGroups.filter(([key,,ids])=>ids.some(id=>results.has(id)) ||
+            (resultsOnly && ['shloka_recitation','animated_bg_video'].includes(key) && data.competitions?.includes(key)));
+        for(const [,name,ids] of groups){
+            const published=ids.map(id=>results.get(id)).filter(Boolean);
+            if(published.length===1 && published[0]===quiz && groups.length===1){
+                list.append(quizResult(quiz));
+                continue;
+            }
+            const section=add(list,'details','','panel round-results');
+            add(section,'summary',name);
+            if(!published.length)add(section,'p','Your results have not been published yet.');
+            for(const item of published){
+                const round=add(section,'details','','round-detail');
+                add(round,'summary',item.title.split(' · ').at(-1));
+                if(item===quiz){
+                    round.append(quizResult(item));
+                    continue;
+                }
+                const final=item.round.endsWith('-final');
+                const label=final?(item.qualified?'Selected':'Not selected this time'):(item.qualified?'Qualified':'Not qualified this time');
+                add(round,'p',label,item.qualified?'round-pass':'round-miss');
+                addMarks(round,item.round);
+                if(item.qualified && item.instructions)add(round,'p',item.instructions,'quiz-instructions');
+            }
+        }
+        return groups.length;
+    }
+
     function quizResult(announcement) {
         const card=document.createElement('article');
         const selected=announcement.qualified===1;
         const absent=!selected && announcement.absent===true;
         card.className='panel quiz-result '+(selected?'qualified':absent?'absent':'encouragement');
-        const add=(parent,tag,text,cls)=>{
-            const node=document.createElement(tag);
-            node.textContent=text;
-            if(cls)node.className=cls;
-            parent.append(node);
-            return node;
-        };
         add(card,'p','Bhagavad Gita Quiz · Round 1','quiz-label');
         const heading=selected?'Congratulations! You’ve qualified for Round 2. 🎉':
             absent?'We missed you in Round 1!':'You have not qualified for Round 2 this time.';
@@ -103,38 +173,7 @@
         title.id='quizResultHeading';
         card.setAttribute('aria-labelledby',title.id);
         if(!selected && !absent) add(card,'p','Thank you for taking part in the quiz!');
-        if(!absent) {
-            const reveal=add(card,'button','Show my marks','button secondary');
-            const score=add(card,'p','','quiz-score');
-            score.id='myQuizMarks';
-            score.hidden=true;
-            score.setAttribute('role','status');
-            reveal.type='button';
-            reveal.setAttribute('aria-controls',score.id);
-            reveal.setAttribute('aria-expanded','false');
-            reveal.onclick=async()=>{
-                if(!score.hidden) {
-                    score.hidden=true;
-                    score.textContent='';
-                    reveal.textContent='Show my marks';
-                    reveal.setAttribute('aria-expanded','false');
-                    return;
-                }
-                reveal.disabled=true;
-                reveal.textContent='Loading marks…';
-                try {
-                    const {result}=await post('/api/exams/'+quizId+'/marks');
-                    score.textContent='Your marks: '+result.score+' / '+result.maximum;
-                } catch(error) {
-                    score.textContent=error.message;
-                } finally {
-                    score.hidden=false;
-                    reveal.disabled=false;
-                    reveal.textContent='Hide my marks';
-                    reveal.setAttribute('aria-expanded','true');
-                }
-            };
-        }
+        if(!absent)addMarks(card,quizId);
         add(card,'p','Dear Participant, Hare Krishna! 🙏✨','quiz-greeting');
         if(selected) {
             add(card,'p','We truly appreciate your sincere interest in studying the Bhagavad Gita. It is a wonderful journey that shapes you into a special person. 📖🌟');
@@ -169,6 +208,10 @@
             const data=await post('/api/exams/profile');
             if(leaving || !token || token!==session) return;
             const participant=data.participant;
+            if (participant.category==='sub_junior') {
+                data.exams=data.exams.filter(item=>item.competition!=='treasure_hunt');
+                data.announcements=data.announcements?.filter(item=>item.competition!=='treasure_hunt');
+            }
             $('submissionLogin').hidden=true;$('submissionAccount').hidden=false;
             $('participantName').textContent='Welcome, '+participant.name+'!';
             const categories={junior:'Junior · Grades 6–8',senior:'Senior · Grades 9–12',youth_adult:'Youth / Adult',sub_junior:'Sub Junior · Grades 3–5'};
@@ -178,10 +221,10 @@
             exam=null;
             const result=data.announcements?.find(item=>item.round===quizId);
             const registeredHere=data.exams.some(info=>info.id===document.body.dataset.officialExam);
-            if(result) $('competitionCards').append(quizResult(result));
+            const resultCount=addRoundResults(data,result);
             if(resultsOnly) {
                 const pending=participant.category==='sub_junior'?'The Sub Junior Quiz is on 3 January 2027. We will announce the start time separately.':'Round 1 results are not yet available for your group.';
-                status('submissionPageStatus',result?'':registeredHere?pending:'Your registration does not include the Bhagavad Gita Quiz.');
+                status('submissionPageStatus',registeredHere && !result?pending:resultCount?'':'There are no published results for your registration yet.');
             }
             for(const info of resultsOnly ? [] : data.exams) {
                 if(info.id===quizId && result) continue;
@@ -192,21 +235,12 @@
                     button.textContent='Open exam →';button.onclick=showTreasureHuntNotice;card.append(button);
                 } else if(info.id===document.body.dataset.officialExam) {
                     exam=window.createOfficialExam(post,()=>{lastActivity=Date.now();},()=>participant.name,
-                        {...info,category:categories[participant.category]||participant.category},participant.reference);
+                        {...info,group:participant.category,category:categories[participant.category]||participant.category},participant.reference);
                     exam.attach(card);
                 } else {
                     const link=document.createElement('a');link.className='button secondary';link.href='main-quiz.html';
                     link.textContent='Go to examination';card.append(link);
                 }
-                $('competitionCards').append(card);
-            }
-            for(const announcement of resultsOnly ? [] : data.announcements||[]) {
-                if(announcement===result) continue;
-                const card=document.createElement('article');card.className='panel submission-card';
-                const title=document.createElement('h3');title.textContent=announcement.title+' · Announcement';
-                const message=document.createElement('p');message.textContent=announcement.qualified?'You have qualified.':'You are not on the published qualifying list.';
-                card.append(title,message);
-                if(announcement.qualified && announcement.instructions){const note=document.createElement('p');note.textContent=announcement.instructions;note.style.whiteSpace='pre-wrap';card.append(note);}
                 $('competitionCards').append(card);
             }
             if(resultsOnly || result) {

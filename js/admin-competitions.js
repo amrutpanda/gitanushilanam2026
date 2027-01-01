@@ -89,8 +89,17 @@
             const f=form(body,'Submission allowance',()=>preview('allowance',{remaining_submissions:Number(allowance.value),reopen_incomplete:reopen.checked},p.participant));const allowance=field(f,'Remaining submissions','number',p.allowance.remaining_submissions);allowance.min=0;allowance.max=1000;allowance.step=1;allowance.required=true;const reopen=check(f,'Reopen an expired / incomplete exam');submit(f);
             if(d.attempt?.status==='active'){const t=form(body,'Extend this timer',()=>preview('timer',{extra_minutes:Number(minutes.value)},p.participant));const minutes=field(t,'Additional minutes','number',5);minutes.min=1;minutes.max=120;submit(t);body.append(button('Preview device transfer',()=>preview('transfer',{},p.participant)));}
         }
-        if(!p.is_test){const existing=d.evaluations.find(e=>e.round===$('cmRound').value),f=form(body,isVideo()?'Evaluate this video':'Record offline / round score',()=>preview('score',{attended:attended.checked,score:score.value===''?null:Number(score.value),maximum:maximum.value===''?null:Number(maximum.value),notes:notes.value},p.participant));
-            const attended=check(f,'Attended / video reviewed',existing?!!existing.attended:true),score=field(f,'Score (leave blank if pending)','number',existing?.score??''),maximum=field(f,'Maximum marks','number',existing?.maximum??''),notes=field(f,'Evaluation notes','textarea',existing?.notes||'');score.min=0;score.step='any';maximum.min=0.01;maximum.step='any';submit(f);
+        if(!p.is_test){const existing=d.evaluations.find(e=>e.round===$('cmRound').value),f=form(body,isVideo()?'Evaluate this video':'Record offline / round score',()=>preview('score',{attended:attended.checked,score:score.value===''?null:Number(score.value),maximum:isVideo()?100:maximum.value===''?null:Number(maximum.value),notes:notes.value},p.participant));
+            const attended=check(f,'Attended / video reviewed',existing?!!existing.attended:true);
+            const score=field(f,isVideo()?'Marks out of 100':'Score (leave blank if pending)','number',existing?.score??'');
+            score.min=0;score.step='any';
+            const maximum=isVideo()?null:field(f,'Maximum marks','number',existing?.maximum??'');
+            if(isVideo()){
+                score.max=100;
+                f.append(el('p',existing?.score!=null?'Saving replaces the current score. Publish the revised list to update the student’s result.':'Leave blank while awaiting evaluation. A score of 0 counts as graded.','cm-note'));
+            } else {maximum.min=0.01;maximum.step='any';}
+            const notes=field(f,'Evaluation notes (private)','textarea',existing?.notes||'');
+            submit(f);
             const a=form(body,'Individual qualification',()=>preview('decision',{kind:kind.value,approved:approved.checked},p.participant));const kind=select(a,'Approval type',[['manual','Manual approval'],['offline','Offline approval']]),approved=check(a,'Approved for the next stage');submit(a);
             if(round().mode==='online'){const r=form(body,'Resolve online / offline overlap',()=>preview('resolve',{source:preferred.value},p.participant));const preferred=select(r,'Score to count',[['online','Online result'],['offline','Offline score']]);submit(r);}
         }
@@ -104,14 +113,19 @@
         heading(parent,'Results & cutoff selection',entries.length+' results or approvals; '+graded.length+' graded. '+entries.filter(p=>p.conflict||p.needs_review).length+' need review.');
         if(values.length)parent.append(el('p','Mean '+(values.reduce((a,b)=>a+b,0)/values.length).toFixed(2)+' · Median '+((values[Math.floor((values.length-1)/2)]+values[Math.floor(values.length/2)])/2)+' · Highest '+values.at(-1)));
         const histogram=el('div',undefined,'cm-histogram'),counts=new Map();values.forEach(v=>counts.set(v,(counts.get(v)||0)+1));for(const [score,count] of counts){const bar=el('div',undefined,'cm-bar');const label=el('span',score+' marks'),fill=el('span',count);fill.style.width=(count/Math.max(...counts.values())*85)+'%';bar.append(label,fill);histogram.append(bar);}parent.append(histogram);
-        const controls=el('div',undefined,'cm-form');parent.append(controls);const maximum=field(controls,'Score scale (maximum marks)','number',d.cutoff?.maximum??graded[0]?.maximum??(round().id==='main-quiz-r1'?34:20)),cut=field(controls,'Cutoff','number',d.cutoff?.threshold??0),slider=field(controls,'Explore cutoff','range',cut.value);cut.step=maximum.step='any';slider.min=0;slider.max=maximum.value;slider.step=0.5;
+        const controls=el('div',undefined,'cm-form');parent.append(controls);const maximum=field(controls,'Score scale (maximum marks)','number',isVideo()?100:d.cutoff?.maximum??graded[0]?.maximum??(round().id==='main-quiz-r1' && $('cmGroup').value!=='sub_junior'?34:20)),cut=field(controls,'Cutoff','number',d.cutoff?.threshold??0),slider=field(controls,'Explore cutoff','range',cut.value);cut.step=maximum.step='any';slider.min=0;slider.max=maximum.value;slider.step=0.5;
+        if(isVideo()){
+            maximum.readOnly=true;
+            cut.min=0;cut.max=100;
+            controls.append(el('p','Publishing shares each graded student’s marks and result for this round. The cutoff and evaluation notes stay private.','cm-note wide'));
+        }
         const estimate=el('p');controls.append(estimate);let selected=[];
         const update=()=>{slider.max=maximum.value;const threshold=Number(cut.value);selected=entries.filter(p=>(p.score!==null&&p.score>=threshold)||p.manual||p.offline);estimate.textContent=selected.length+' unique qualifiers · '+entries.filter(p=>p.score===threshold).length+' tied at cutoff · '+new Set(selected.map(p=>p.institution).filter(Boolean)).size+' schools · '+selected.filter(p=>p.jnv).length+' JNV · '+selected.filter(p=>p.source==='school').length+' school registrations. Pending/conflicting records must be resolved before saving.';};
         slider.oninput=()=>{cut.value=slider.value;update();};cut.oninput=()=>{slider.value=cut.value;update();};maximum.oninput=update;update();
         controls.append(button('Save cutoff draft',()=>preview('cutoff-draft',{category:$('cmGroup').value,threshold:Number(cut.value),maximum:Number(maximum.value)})),button('Confirm saved cutoff',()=>preview('cutoff-confirm',{category:$('cmGroup').value})),button('Publish confirmed list',()=>preview('cutoff-publish',{category:$('cmGroup').value})),button('Download draft selection',()=>exportRows('selection-draft',['participant','name','category','institution','state','score','maximum','method','manual','offline'],selected)));
         parent.append(el('p',d.cutoff?'Saved cutoff: '+d.cutoff.threshold+' / '+d.cutoff.maximum+' · '+d.cutoff.status:'No saved cutoff.'));
         if(round().mode==='online')parent.append(el('p','Publishing a list makes qualification visible for that group. Saving the announcement below also releases or withholds online marks for the whole round.','cm-note'));
-        const pub=form(parent,'Participant announcement',()=>preview('publication',{published:visible.checked,instructions:instructions.value}));const visible=check(pub,round().mode==='online'?'Show published qualifications and release online marks':'Show published qualifications',!!d.visibility.published),instructions=field(pub,'Approved joining instructions','textarea',d.visibility.instructions);submit(pub);
+        const pub=form(parent,'Participant announcement',()=>preview('publication',{published:visible.checked,instructions:instructions.value}));const visible=check(pub,round().mode==='online'?'Show published qualifications and release online marks':'Show published qualifications and marks',!!d.visibility.published),instructions=field(pub,'Approved joining instructions','textarea',d.visibility.instructions);submit(pub);
         if(round().mode==='online')parent.append(el('p','Online marks: '+(d.visibility.marks_visible?'Released':'Withheld'),'cm-muted'));
         table(parent,['Participant','Name','School','Score','Source','Published result','Review'],entries.map(p=>[p.participant,p.name,p.institution,p.score==null?'Pending':p.score+' / '+p.maximum,p.method,qualifications.badge(round().id,p.qualifications?.[round().id]),p.conflict?'Resolve overlap':p.needs_review?'Video changed':'']));
         const analysis=el('div');parent.append(button('Load question analysis',async()=>{analysis.replaceChildren(el('p','Loading…'));let offset=0,more=true;const map=new Map();while(more){const x=await snapshot('/questions',{offset:String(offset)});for(const q of x.items){const key=q.bank_version+':'+q.question_id,old=map.get(key)||{...q,assigned:0,correct:0,incorrect:0,unanswered:0};for(const k of ['assigned','correct','incorrect','unanswered'])old[k]+=q[k];map.set(key,old);}more=x.more;offset+=20;}analysis.replaceChildren();table(analysis,['Bank / question','Assigned','Correct','Incorrect','Unanswered'],[...map.values()].map(q=>[q.bank_version+' / '+q.question_id,q.assigned,q.correct,q.incorrect,q.unanswered]));}),analysis);
@@ -159,7 +173,9 @@
     async function examSetup(parent){if(round().mode!=='online'){heading(parent,'Online exam settings','This round uses manual or imported evaluations.');return;}
         const d=await snapshot('/summary'),e=d.exam;if(!e){heading(parent,'Exam not configured');return;}
         heading(parent,'Exam settings','Choose the opening and closing date/time in India Standard Time (IST). Changes apply to new starts immediately. Existing active papers retain their timer.');
-        const f=form(parent,'Window and timing',()=>preview('exam-settings',{opens_at:opensAt(),closes_at:closesAt(),duration_minutes:Number(duration.value),question_seconds:Number(step.value),enabled:enabled.checked}));
+        const picture=round().id==='main-quiz-r1' && $('cmGroup').value==='sub_junior';
+        const target=round().id!=='main-quiz-r1'?'Window and timing':picture?'Sub Junior only · Picture quiz':'Junior, Senior and Youth / Adult only';
+        const f=form(parent,target,()=>preview('exam-settings',{category:$('cmGroup').value,opens_at:opensAt(),closes_at:closesAt(),duration_minutes:Number(duration.value),question_seconds:Number(step.value),enabled:enabled.checked}));
         const dates=el('div',undefined,'cm-window-fields wide');
         f.append(dates);
         const opensAt=examDateTime(dates,'Start',e.opens_at), closesAt=examDateTime(dates,'End',e.closes_at);
@@ -168,6 +184,13 @@
         submit(f);
         const bank=el('div');parent.append(button('Show question banks',async()=>{const d=await snapshot('/banks');bank.replaceChildren();table(bank,['Version','Category','Questions','Source version'],d.items.map(b=>[b.version,labels[b.category],b.question_count,b.source_version]));}),bank);
         const group=select(parent,'Preview category',Object.entries(labels),$('cmGroup').value||'junior'),language=select(parent,'Preview language',[['en','English'],['hi','हिन्दी']]);
+        function previewLanguage(){
+            language.disabled=round().id==='main-quiz-r1' && group.value==='sub_junior';
+            language.closest('label').hidden=language.disabled;
+            if(language.disabled)language.value='en';
+        }
+        group.onchange=previewLanguage;
+        previewLanguage();
         parent.append(button('Preview a shuffled paper',async()=>{
             activePreview?.reset();const previewId='preview-'+crypto.randomUUID();let attempt=null;
             const previewPost=async(path,data={})=>{
@@ -182,7 +205,7 @@
                 if(action==='submit')return {success:true,server_time:now,attempt:{...attempt,status:'submitted',receipt:'preview-only'}};
                 throw Error('Unsupported preview action.');
             };
-            activePreview=window.createOfficialExam(previewPost,()=>{},()=> 'Organizer preview',{id:previewId,round:round().id,title:round().title,category:labels[group.value]},previewId);
+            activePreview=window.createOfficialExam(previewPost,()=>{},()=> 'Organizer preview',{id:previewId,round:round().id,title:round().title,group:group.value,category:labels[group.value]},previewId);
             await activePreview.open(language.value);
         }));
     }
