@@ -2,6 +2,8 @@
     const $=id=>document.getElementById(id), local=['localhost','127.0.0.1'].includes(location.hostname);
     const root=local?'http://127.0.0.1:8787':'https://gitanushilanam-portal.panda2amrut.workers.dev';
     let token='', verification='', exam=null, busy=false, lastActivity=Date.now(), leaving=false;
+    const standardIdleMs=5*60*1000, preExamIdleMs=30*60*1000;
+    let idleLimit=standardIdleMs;
     const quizId='main-quiz-r1';
     const resultsOnly=document.body.dataset.officialExam===quizId && new URLSearchParams(location.search).get('view')==='result';
     if(resultsOnly) {
@@ -219,6 +221,7 @@
             $('competitionCards').replaceChildren();
             exam?.reset(true);
             exam=null;
+            idleLimit=standardIdleMs;
             const result=data.announcements?.find(item=>item.round===quizId);
             const registeredHere=data.exams.some(info=>info.id===document.body.dataset.officialExam);
             const resultCount=addRoundResults(data,result);
@@ -234,7 +237,12 @@
                     const button=document.createElement('button');button.type='button';button.className='button secondary';
                     button.textContent='Open exam →';button.onclick=showTreasureHuntNotice;card.append(button);
                 } else if(info.id===document.body.dataset.officialExam) {
-                    exam=window.createOfficialExam(post,()=>{lastActivity=Date.now();},()=>participant.name,
+                    // The participant may sign in early and wait for the start window.
+                    idleLimit=preExamIdleMs;
+                    exam=window.createOfficialExam(post,()=>{
+                        idleLimit=standardIdleMs;
+                        lastActivity=Date.now();
+                    },()=>participant.name,
                         {...info,group:participant.category,category:categories[participant.category]||participant.category},participant.reference);
                     exam.attach(card);
                 } else {
@@ -263,6 +271,7 @@
     });
     function logout(message='',keepDraft=false) {
         const previous=token;
+        idleLimit=standardIdleMs;
         exam?.reset(keepDraft);exam=null;token='';clearCredentials();
         $('submissionAccount').hidden=true;$('submissionLogin').hidden=false;$('competitionCards').replaceChildren();
         $('participantName').textContent=$('participantContact').textContent='';
@@ -273,11 +282,11 @@
     $('submissionLogout').onclick=()=>{if(!exam?.running()) logout();};
     $('retrySubmissionLoad').onclick=load;
     function idle() {
-        if(busy || exam?.running() || Date.now()-lastActivity<300000) return;
+        if(busy || exam?.running() || Date.now()-lastActivity<idleLimit) return;
         if(token) logout('Signed out due to inactivity. Log in again to continue.');else clearCredentials();
         lastActivity=Date.now();
     }
-    for(const type of ['pointerdown','keydown','wheel','input']) window.addEventListener(type,()=>{idle();lastActivity=Date.now();},{passive:true});
+    for(const type of ['pointerdown','mousemove','keydown','wheel','input']) window.addEventListener(type,()=>{idle();lastActivity=Date.now();},{passive:true});
     window.addEventListener('pagehide',()=>{leaving=true;logout('',true);});
     window.addEventListener('pageshow',event=>{clearCredentials();if(event.persisted) location.reload();});
     document.addEventListener('visibilitychange',idle);

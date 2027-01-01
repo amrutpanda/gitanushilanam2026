@@ -286,7 +286,7 @@
         }
         lastActivity = Date.now();
     }
-    for (const event of ['pointerdown', 'keydown', 'wheel', 'input']) {
+    for (const event of ['pointerdown', 'mousemove', 'keydown', 'wheel', 'input']) {
         window.addEventListener(event, () => {
             checkIdle();
             lastActivity = Date.now();
